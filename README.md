@@ -4,6 +4,7 @@ Actor de Apify que estima la **clase de ingreso** de una persona joven que traba
 
 * **Actor:** [`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp)
 * **Repositorio:** [`TinchoARS/VeritasSalud`](https://github.com/TinchoARS/VeritasSalud)
+* **App de AppSheet (VeritasSalud):** [Abrir la app](https://www.appsheet.com/start/0aaf9ff1-0a62-40d0-94e1-fe8281da9428?platform=desktop)
 * **Escenario de Make (público):** [ObraSocialApp - Clientes (AppSheet) → Apify → Clientes](https://us2.make.com/public/shared-scenario/2lFqxZH6DS4/obra-social-app-clientes-app-sheet-ap)
 
 |Clase|Ingreso mensual de la ocupación principal|
@@ -62,7 +63,14 @@ VeritasSalud/
 │   └── modelo.pkl           # modelo entrenado (el Actor solo hace inferencia)
 ├── tests/                   # 156 tests con pytest (incluye el modelo real)
 ├── docs/
-│   └── make-workflow.png    # captura del escenario de Make
+│   ├── make-workflow.png    # captura del escenario de Make
+│   └── metrica-negocio.jpeg # métrica de negocio por Tier
+├── colab/                   # notebooks de Google Colab (no entran al Actor)
+│   ├── eph_limpieza_nuevo.ipynb  # limpieza de la EPH (bases hogar e individual)
+│   ├── eph_eda_nuevo.ipynb       # análisis exploratorio de la EPH
+│   ├── eph_modelo_nuevo.ipynb    # entrenamiento y comparación de modelos → pickle
+│   ├── limpieza_salud.ipynb      # catálogo de planes de prepagas (SSSalud)
+│   └── EDA_salud.ipynb           # análisis exploratorio del catálogo de planes
 ├── Dockerfile               # imagen apify/actor-python:3.12
 ├── requirements.txt         # mismas versiones que el entrenamiento
 └── README.md
@@ -182,7 +190,10 @@ Hay [ejemplos completos de input y output](#ejemplos-de-input-y-output) en los a
 
 ## 6. Métricas
 
-* **Métrica de negocio:** *pendiente de completar.*
+* **Métrica de negocio:** para cada Tier, el Top 10 PPP, el PPP ponderado y el precio por punto de los planes.
+
+  ![Métrica de negocio por Tier: Top 10 PPP, PPP ponderado y precio por punto](docs/metrica-negocio.jpeg)
+
 * **Métrica de modelo:**
   * Accuracy **0,689** y F1 macro **0,669**.
   * Conjunto de evaluación: 607 personas ocupadas de 18 a 30 años de la EPH. Es el 20 % del total, separado por hogar y estratificado por clase, y no se usó para entrenar.
@@ -218,6 +229,28 @@ Medido en ejecuciones reales en Apify (build 0.1.9, 1 GB de memoria):
 
 ## 8. Cómo correr el proyecto
 
+### Probalo en vivo
+
+El proyecto está **en producción**: la app, el escenario de Make y el Actor están publicados y corriendo.
+
+|Pieza|Link público|Estado|
+|-|-|-|
+|App de AppSheet (VeritasSalud)|[Abrir la app](https://www.appsheet.com/start/0aaf9ff1-0a62-40d0-94e1-fe8281da9428?platform=desktop)|Pública|
+|Escenario de Make|[ObraSocialApp - Clientes (AppSheet) → Apify → Clientes](https://us2.make.com/public/shared-scenario/2lFqxZH6DS4/obra-social-app-clientes-app-sheet-ap)|Activo, corre cada 15 minutos|
+|Actor de Apify|[`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp)|Público, build en producción|
+
+Cómo ver el flujo completo:
+
+1. Entrá a la app y completá el formulario de la pestaña **Mis Datos**.
+2. La app guarda tus respuestas en la planilla `Clientes`, como fila sin procesar.
+3. En la próxima pasada (como mucho 15 minutos), Make toma tu fila, la pasa a códigos y llama al Actor.
+4. El Actor devuelve tu clase de ingreso. Make la escribe como `Tier` en tu fila y marca `Procesado` = TRUE.
+5. La app muestra los planes que coinciden con tu región, tu edad y el rango de precios de tu `Tier`.
+
+Si cambiás tus datos, un bot de la app vuelve a marcar tu fila como no procesada y el próximo batch la recalcula. Para probar solo el modelo, sin la app, usá la consola o la API de Apify ([ver sección 3](#3-actor-de-apify)).
+
+### Correrlo por tu cuenta
+
 1. **Entorno:** Python 3.12 con las versiones de `requirements.txt`, que son las del entrenamiento (scikit-learn 1.6.1, numpy 2.0.2, pandas 2.2.2). Con otra versión de scikit-learn el pickle puede no cargar.
 
    ```bash
@@ -230,8 +263,8 @@ Medido en ejecuciones reales en Apify (build 0.1.9, 1 GB de memoria):
 3. **Actor local:** poné un input en `storage/key_value_stores/default/INPUT.json` y corré `python -m my_actor`. Los resultados quedan en `storage/datasets/default/`.
 4. **Deploy:** `apify login` y después `apify push`.
 5. **Make:** el [escenario es público](https://us2.make.com/public/shared-scenario/2lFqxZH6DS4/obra-social-app-clientes-app-sheet-ap). Necesita conexiones a Google Sheets y a Apify.
-6. **Notebook y datos:** el entrenamiento (notebook de Google Colab) y los datos de la EPH no están en este repositorio, porque el Actor es solo inferencia. Para cambiar el modelo:
-   1. reemplazá `modelos/modelo.pkl`;
+6. **Notebooks y datos:** los notebooks de Google Colab (limpieza, análisis exploratorio y entrenamiento) están en [`colab/`](colab/). No entran en la imagen del Actor, que es solo inferencia. Los datos no están en el repositorio: los notebooks los leen desde `/content` de Colab (la EPH se descarga del [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos)). Para cambiar el modelo:
+   1. corré `colab/eph_modelo_nuevo.ipynb`, que guarda `modelo_nuevo.pkl`, y copialo sobre `modelos/modelo.pkl`;
    2. ajustá `my_actor/esquema.py` hasta que `cargar_modelo()` no informe features faltantes o sobrantes;
    3. actualizá `tests/test_modelo_real.py`.
 
