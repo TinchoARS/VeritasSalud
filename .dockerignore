@@ -9,6 +9,7 @@ Dockerfile
 EXCEPCIONES.md
 README.md
 colab
+documentacion
 docs
 eph_limpia_nuevo.csv
 eph_modelo_nuevo.ipynb

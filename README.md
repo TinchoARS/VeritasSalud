@@ -71,6 +71,8 @@ VeritasSalud/
 │   ├── eph_modelo_nuevo.ipynb    # entrenamiento y comparación de modelos → pickle
 │   ├── limpieza_salud.ipynb      # catálogo de planes de prepagas (SSSalud)
 │   └── EDA_salud.ipynb           # análisis exploratorio del catálogo de planes
+├── documentacion/           # documentación extra (no entra al Actor)
+│   └── manual_eph_1trim-2026.pdf # INDEC: diseño de registros de la EPH (códigos de cada variable)
 ├── Dockerfile               # imagen apify/actor-python:3.12
 ├── requirements.txt         # mismas versiones que el entrenamiento
 └── README.md
@@ -274,7 +276,7 @@ Si cambiás tus datos, un bot de la app vuelve a marcar tu fila como no procesad
 
 ### Las 10 preguntas del formulario
 
-Todas son **obligatorias**. Las preguntas se reconocen por su texto o por la clave interna, sin importar mayúsculas, acentos ni signos. Las columnas que no son de estas 10 preguntas (marca temporal, nombre, mail) se ignoran y no se guardan.
+Todas son **obligatorias**. Las preguntas se reconocen por su texto o por la clave interna, sin importar mayúsculas, acentos ni signos. Las columnas que no son de estas 10 preguntas (marca temporal, nombre, mail) se ignoran y no se guardan. Los códigos EPH de cada variable están en el [diseño de registros de la EPH del INDEC](https://github.com/TinchoARS/VeritasSalud/blob/main/documentacion/manual_eph_1trim-2026.pdf).
 
 |#|Pregunta (o clave interna)|Respuestas aceptadas|
 |-|-|-|
