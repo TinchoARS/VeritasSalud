@@ -5,7 +5,7 @@ Actor de Apify que estima la **clase de ingreso** de una persona que trabaja a p
 * **Actor:** [`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp)
 * **Repositorio del Actor y del modelo:** [`TinchoARS/VeritasSalud`](https://github.com/TinchoARS/VeritasSalud)
 * **Web Veritas Salud:** [veritas-salud.vercel.app](https://veritas-salud.vercel.app), con su código en [`TinchoARS/VeritasSalud-Web`](https://github.com/TinchoARS/VeritasSalud-Web)
-* **Escenario de Make:** `Veritas Salud - Web → Apify → respuesta` (webhook)
+* **Escenario de Make (público):** [Veritas Salud - Web → Apify → respuesta](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta)
 
 |Clase|Ingreso mensual de la ocupación principal|
 |-|-|
@@ -25,6 +25,8 @@ Web Veritas Salud (Vercel) ──▶ POST /api/consulta: valida las 10 respuesta
 ──▶ Make: lee el dataset y responde a la web (unos 4 s) ──▶ Web: planes según Tier, ciudad y edad
                     └─▶ si la persona dejó su correo y dio permiso: fila en una planilla privada de Google Sheets
 ```
+
+![Escenario de Make: Consulta desde la web → Ejecutar ObraSocialApp → Leer predicción → Responder a la web → Guardar consulta con correo; si Apify falla, Responder error de Apify](docs/make-workflow.png)
 
 |Etapa|Dónde|Qué hace|
 |-|-|-|
@@ -62,9 +64,9 @@ VeritasSalud/
 │   └── errores.py           # excepciones propias
 ├── modelos/
 │   └── modelo.pkl           # modelo entrenado (el Actor solo hace inferencia)
-├── tests/                   # 159 tests con pytest (los que usan modelo, usan el real)
+├── tests/                   # 162 tests con pytest (los que usan modelo, usan el real)
 ├── docs/
-│   ├── make-workflow.png    # captura del escenario anterior de Make (app de AppSheet)
+│   ├── make-workflow.png    # captura del escenario de Make
 │   └── metrica-negocio.jpeg # métrica de negocio por Tier
 ├── colab/                   # notebooks de Google Colab (no entran al Actor)
 │   ├── eph_limpieza_nuevo.ipynb  # limpieza de la EPH (bases hogar e individual)
@@ -243,7 +245,7 @@ El proyecto está **en producción**: la web, el escenario de Make y el Actor es
 |-|-|-|
 |Web Veritas Salud|[veritas-salud.vercel.app](https://veritas-salud.vercel.app)|Pública, sin registro|
 |Código de la web|[`TinchoARS/VeritasSalud-Web`](https://github.com/TinchoARS/VeritasSalud-Web)|Público|
-|Escenario de Make|`Veritas Salud - Web → Apify → respuesta`|Activo, responde por webhook|
+|Escenario de Make|[Veritas Salud - Web → Apify → respuesta](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta)|Activo, responde por webhook|
 |Actor de Apify|[`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp)|Público, build en producción|
 
 Cómo ver el flujo completo:
@@ -268,7 +270,7 @@ Para probar solo el modelo, sin la web, usá la consola o la API de Apify ([ver 
 2. **Tests:** `python -m pytest -q`. `tests/test_modelo_real.py` compara la salida del Actor contra el modelo real.
 3. **Actor local:** poné un input en `storage/key_value_stores/default/INPUT.json` y corré `python -m my_actor`. Los resultados quedan en `storage/datasets/default/`.
 4. **Deploy:** `apify login` y después `apify push`.
-5. **Make y web:** el escenario lleva un webhook, Apify y Google Sheets (este último solo para guardar los correos). La web se despliega en Vercel con la URL del webhook en la variable `MAKE_WEBHOOK_URL`; los pasos están en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#readme).
+5. **Make y web:** el [escenario es público](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta) y lleva un webhook, Apify y Google Sheets (este último solo para guardar los correos). La web se despliega en Vercel con la URL del webhook en la variable `MAKE_WEBHOOK_URL`; los pasos están en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#readme).
 6. **Notebooks y datos:** los notebooks de Google Colab (limpieza, análisis exploratorio y entrenamiento) están en [`colab/`](colab/). No entran en la imagen del Actor, que es solo inferencia. Los datos no están en el repositorio: los notebooks los leen desde `/content` de Colab (la EPH se descarga del [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos)). Para cambiar el modelo:
    1. corré `colab/eph_modelo_nuevo.ipynb`, que guarda `modelo_nuevo.pkl`, y copialo sobre `modelos/modelo.pkl`;
    2. ajustá `my_actor/esquema.py` hasta que `cargar_modelo()` no informe features faltantes o sobrantes;
@@ -285,7 +287,7 @@ Todas son **obligatorias**. Las preguntas se reconocen por su texto o por la cla
 |#|Pregunta (o clave interna)|Respuestas aceptadas|
 |-|-|-|
 |1|Cobertura de salud (`cobertura_salud`)|Obra social (o PAMI), Prepaga (o Mutual), Sin cobertura (o Ninguna, No tengo)|
-|2|Edad (`edad`)|Número entero de 1 a 120. El modelo se entrenó con personas de 18 a 30 años: con menos edad predice como si tuviera 18 y con más, como si tuviera 30|
+|2|Edad (`edad`)|Número entero de 18 a 99. El modelo se entrenó con personas de 18 a 30 años: con más edad predice como si tuviera 30|
 |3|Nivel educativo (`nivel_educativo`)|Sin instrucción, Primario incompleto, Primario completo, Secundario incompleto, Secundario completo, Universitario incompleto, Universitario completo (terciario también vale), o el código EPH 1–7|
 |4|¿Tu empleo está registrado? (`formalidad_empleo`)|Sí / No (también Registrado / No registrado, En blanco / En negro, Formal / Informal)|
 |5|Sexo (`sexo`)|Varón / Mujer|
@@ -367,7 +369,7 @@ Los motivos de error posibles son estos:
 
 ### Limitaciones
 
-* Se entrenó con **personas de 18 a 30 años que trabajan**. Acepta cualquier edad de 1 a 120, pero fuera de esa franja el modelo no distingue edades: predice como si la persona tuviera 18 (si es menor) o 30 (si es mayor), así que para esas edades la estimación es menos confiable.
+* Se entrenó con **personas de 18 a 30 años que trabajan**. Acepta edades de 18 a 99, pero después de los 30 el modelo no distingue edades: predice como si la persona tuviera 30, así que para mayores de 30 la estimación es menos confiable.
 * Estima el ingreso de la **ocupación principal** de la persona, no el del hogar.
 * Los montos en pesos corresponden al **período de la encuesta** y no se ajustan por inflación.
 * La pregunta de **cuántas personas trabajan junto a usted** no cambia el resultado: el modelo la requiere, pero no le da peso.
@@ -394,7 +396,7 @@ La web [Veritas Salud](https://veritas-salud.vercel.app) reemplazó a la app de 
 **¿Por qué un formulario salió `invalido`?**
 Mirá `errores`: dice qué pregunta falta o qué respuesta no se reconoce. Los casos más comunes son:
 
-* un número fuera de rango (edad de 1 a 120, horas de 1 a 168);
+* un número fuera de rango (edad de 18 a 99, horas de 1 a 168);
 * una opción escrita distinto (por ejemplo «Seguro privado» en cobertura);
 * una ciudad que no está en la EPH.
 
@@ -411,7 +413,7 @@ Solo falla si el input no tiene la forma esperada:
 El mensaje de estado de la ejecución dice cuál es el problema.
 
 **¿Puedo usarlo para personas mayores de 30 o que no trabajan?**
-Acepta cualquier edad, pero el modelo se entrenó solo con jóvenes de 18 a 30 años con empleo. A una persona de más de 30 la evalúa como si tuviera 30. Para quien no trabaja la estimación no tiene sentido, porque el modelo estima el ingreso de la ocupación principal.
+Acepta edades de 18 a 99, pero el modelo se entrenó solo con jóvenes de 18 a 30 años con empleo. A una persona de más de 30 la evalúa como si tuviera 30. Para quien no trabaja la estimación no tiene sentido, porque el modelo estima el ingreso de la ocupación principal.
 
 **¿Dónde reporto un problema?**
 En la pestaña **Issues** de este Actor en Apify o en los issues del repositorio de GitHub.

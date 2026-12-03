@@ -140,14 +140,15 @@ def test_la_muestra_cubre_las_coberturas_y_la_franja_de_edad_del_entrenamiento()
     assert muestra['edad'].between(*FRANJA_DE_EDAD_DEL_ENTRENAMIENTO).all()
 
 
-@pytest.mark.parametrize(
-    ('edad', 'borde'),
-    [(EDAD_MINIMA, FRANJA_DE_EDAD_DEL_ENTRENAMIENTO[0]), (EDAD_MAXIMA, FRANJA_DE_EDAD_DEL_ENTRENAMIENTO[1])],
-)
-def test_fuera_de_la_franja_del_entrenamiento_el_modelo_predice_como_en_el_borde(
-    modelo_real: ModeloCargado, edad: int, borde: int
+def test_la_edad_minima_es_la_del_entrenamiento() -> None:
+    assert EDAD_MINIMA == FRANJA_DE_EDAD_DEL_ENTRENAMIENTO[0]
+
+
+@pytest.mark.parametrize('edad', [31, 45, EDAD_MAXIMA])
+def test_despues_de_la_franja_del_entrenamiento_el_modelo_predice_como_con_la_edad_maxima_entrenada(
+    modelo_real: ModeloCargado, edad: int
 ) -> None:
     filas = leer_muestra_de_entrenamiento()[list(modelo_real.features)]
     fuera = predecir(modelo_real, filas.assign(edad=edad).to_dict('records'))
-    en_el_borde = predecir(modelo_real, filas.assign(edad=borde).to_dict('records'))
+    en_el_borde = predecir(modelo_real, filas.assign(edad=FRANJA_DE_EDAD_DEL_ENTRENAMIENTO[1]).to_dict('records'))
     assert fuera == en_el_borde

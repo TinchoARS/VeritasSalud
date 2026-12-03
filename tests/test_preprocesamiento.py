@@ -179,14 +179,14 @@ def test_el_aglomerado_es_obligatorio_porque_lo_usa_el_modelo() -> None:
 
 @pytest.mark.parametrize(
     ('edad', 'motivo'),
-    [('0', 'menor que el mínimo permitido (1)'), ('121', 'mayor que el máximo permitido (120)')],
+    [('17', 'menor que el mínimo permitido (18)'), ('100', 'mayor que el máximo permitido (99)')],
 )
-def test_la_edad_tiene_que_ser_una_edad_valida(edad: str, motivo: str) -> None:
+def test_la_edad_va_de_18_a_99(edad: str, motivo: str) -> None:
     errores = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, 'Edad': edad}).errores
     assert errores == (ErrorDeCampo('edad', motivo),)
 
 
-@pytest.mark.parametrize('edad', ['17', '31', '45', '70'])
+@pytest.mark.parametrize('edad', ['18', '31', '45', '70', '99'])
 def test_se_aceptan_edades_fuera_de_la_franja_del_entrenamiento(edad: str) -> None:
     procesada = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, 'Edad': edad})
     assert procesada.es_valida
