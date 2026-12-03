@@ -1,33 +1,33 @@
 import pytest
 
 from my_actor.errores import EntradaInvalida
+from my_actor.esquema import CLASES_DE_INGRESO
 from my_actor.modelo import ModeloCargado
 from my_actor.procesamiento import procesar
 from my_actor.salidas import ESTADO_INVALIDO, ESTADO_OK, rango_de_ingreso, resumir
-from tests.conftest import ESQUEMA_DE_PRUEBA
 
 
 def test_procesar_devuelve_un_resultado_por_formulario_en_el_mismo_orden(
-    input_de_make: dict[str, object], modelo_de_prueba: ModeloCargado
+    input_de_make: dict[str, object], modelo_real: ModeloCargado
 ) -> None:
-    resultados = procesar(input_de_make, modelo_de_prueba, ESQUEMA_DE_PRUEBA)
+    resultados = procesar(input_de_make, modelo_real)
     assert [resultado['id_respuesta'] for resultado in resultados] == ['fila-2', 'fila-3']
     assert [resultado['estado'] for resultado in resultados] == [ESTADO_OK, ESTADO_INVALIDO]
 
 
 def test_procesar_predice_los_validos_y_explica_los_invalidos(
-    input_de_make: dict[str, object], modelo_de_prueba: ModeloCargado
+    input_de_make: dict[str, object], modelo_real: ModeloCargado
 ) -> None:
-    valido, invalido = procesar(input_de_make, modelo_de_prueba, ESQUEMA_DE_PRUEBA)
-    assert valido['clase_ingreso'] in {1, 3}
+    valido, invalido = procesar(input_de_make, modelo_real)
+    assert valido['clase_ingreso'] in CLASES_DE_INGRESO
     assert (valido['ingreso_desde'], valido['ingreso_hasta']) == rango_de_ingreso(valido['clase_ingreso'])
-    assert valido['version_modelo'] == 'prueba-1'
+    assert valido['version_modelo'] == modelo_real.version
     assert invalido['clase_ingreso'] is invalido['ingreso_desde'] is invalido['ingreso_hasta'] is None
-    assert {error['campo'] for error in invalido['errores']} == {'edad', 'nivel', 'ingreso'}
+    assert {error['campo'] for error in invalido['errores']} == {'edad', 'nivel_educativo'}
 
 
-def test_procesar_no_publica_datos_personales(input_de_make: dict[str, object], modelo_de_prueba: ModeloCargado) -> None:
-    resultados = procesar(input_de_make, modelo_de_prueba, ESQUEMA_DE_PRUEBA)
+def test_procesar_no_publica_datos_personales(input_de_make: dict[str, object], modelo_real: ModeloCargado) -> None:
+    resultados = procesar(input_de_make, modelo_real)
     assert 'Ana' not in str(resultados)
     assert list(resultados[0]) == [
         'id_respuesta',
@@ -43,19 +43,19 @@ def test_procesar_no_publica_datos_personales(input_de_make: dict[str, object], 
     ]
 
 
-def test_procesar_sin_formularios_validos_no_llama_al_modelo(modelo_de_prueba: ModeloCargado) -> None:
-    resultados = procesar({'formularios': [{'id_respuesta': 'x', 'respuestas': {}}]}, modelo_de_prueba, ESQUEMA_DE_PRUEBA)
+def test_procesar_sin_formularios_validos_no_llama_al_modelo(modelo_real: ModeloCargado) -> None:
+    resultados = procesar({'formularios': [{'id_respuesta': 'x', 'respuestas': {}}]}, modelo_real)
     assert resultados[0]['estado'] == ESTADO_INVALIDO
 
 
-def test_procesar_propaga_input_mal_formado(modelo_de_prueba: ModeloCargado) -> None:
+def test_procesar_propaga_input_mal_formado(modelo_real: ModeloCargado) -> None:
     with pytest.raises(EntradaInvalida):
-        procesar({'otra_cosa': 1}, modelo_de_prueba, ESQUEMA_DE_PRUEBA)
+        procesar({'otra_cosa': 1}, modelo_real)
 
 
-def test_resumir_cuenta_validos_e_invalidos(input_de_make: dict[str, object], modelo_de_prueba: ModeloCargado) -> None:
-    resumen = resumir(procesar(input_de_make, modelo_de_prueba, ESQUEMA_DE_PRUEBA))
-    assert resumen == {'total': 2, 'validos': 1, 'invalidos': 1, 'version_modelo': 'prueba-1'}
+def test_resumir_cuenta_validos_e_invalidos(input_de_make: dict[str, object], modelo_real: ModeloCargado) -> None:
+    resumen = resumir(procesar(input_de_make, modelo_real))
+    assert resumen == {'total': 2, 'validos': 1, 'invalidos': 1, 'version_modelo': modelo_real.version}
 
 
 @pytest.mark.parametrize(

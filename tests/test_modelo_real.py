@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 import pytest
@@ -14,8 +12,9 @@ from my_actor.esquema import (
     EDAD_MINIMA,
     LIMITES_DE_INGRESO,
 )
-from my_actor.modelo import ModeloCargado, cargar_modelo, predecir
+from my_actor.modelo import ModeloCargado, predecir
 from my_actor.procesamiento import procesar
+from tests.conftest import leer_muestra_de_entrenamiento
 
 PERFIL_DE_INGRESO_ALTO = {
     'Cobertura de salud': 'Prepaga',
@@ -43,7 +42,6 @@ PERFIL_DE_INGRESO_BAJO = {
     'inquilino': 'Sí',
 }
 
-MUESTRA_DE_ENTRENAMIENTO = Path(__file__).parent / 'datos' / 'muestra_eph_nuevo.csv'
 TAMANO = 'tamano_establecimiento'
 TAMANO_SIN_RESPUESTA_EN_LA_EPH = 0
 PRIMERA_CLASE_DEL_NOTEBOOK = 1
@@ -53,10 +51,6 @@ CAMPOS_CON_CODIGO = {
     'calificacion_ocupacion': CODIGOS_CALIFICACION_OCUPACION,
     'inquilino': CODIGOS_INQUILINO,
 }
-
-
-def leer_muestra_de_entrenamiento() -> pd.DataFrame:
-    return pd.read_csv(MUESTRA_DE_ENTRENAMIENTO)
 
 
 def etiqueta_del_codigo(codigos: dict[str, int], codigo: int) -> str:
@@ -79,11 +73,6 @@ def predecir_muestra(modelo_real: ModeloCargado, tamano_si_no_respondio: int) ->
         for indice, fila in muestra.iterrows()
     ]
     return procesar({'formularios': formularios}, modelo_real)
-
-
-@pytest.fixture(scope='module')
-def modelo_real() -> ModeloCargado:
-    return cargar_modelo()
 
 
 def test_el_modelo_del_repositorio_carga_y_coincide_con_el_esquema(modelo_real: ModeloCargado) -> None:
@@ -136,12 +125,12 @@ def test_los_cortes_del_pickle_estan_en_la_escala_del_logaritmo_del_ingreso(mode
     assert corte_superior == pytest.approx(limite_superior, abs=1)
 
 
-def test_el_tamano_del_establecimiento_no_cambia_la_prediccion(modelo_real: ModeloCargado) -> None:
-    filas = leer_muestra_de_entrenamiento()[list(modelo_real.features)].to_dict('records')
-    predicciones_por_tamano = [
-        predecir(modelo_real, [fila | {TAMANO: tamano} for fila in filas]) for tamano in (0, *CODIGOS_TAMANO_ESTABLECIMIENTO.values())
-    ]
-    assert all(prediccion == predicciones_por_tamano[0] for prediccion in predicciones_por_tamano)
+@pytest.mark.parametrize('tamano', sorted(set(CODIGOS_TAMANO_ESTABLECIMIENTO.values())))
+def test_el_tamano_del_establecimiento_no_cambia_la_prediccion(modelo_real: ModeloCargado, tamano: int) -> None:
+    filas = leer_muestra_de_entrenamiento()[list(modelo_real.features)]
+    sin_tamano = predecir(modelo_real, filas.assign(**{TAMANO: TAMANO_SIN_RESPUESTA_EN_LA_EPH}).to_dict('records'))
+    con_tamano = predecir(modelo_real, filas.assign(**{TAMANO: tamano}).to_dict('records'))
+    assert con_tamano == sin_tamano
 
 
 def test_la_muestra_cubre_las_coberturas_y_la_franja_de_edad_del_entrenamiento() -> None:

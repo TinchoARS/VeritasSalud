@@ -19,7 +19,6 @@ class Campo:
     opciones: Mapping[str, int | str] = field(default_factory=dict, hash=False)
     minimo: float | None = None
     maximo: float | None = None
-    recodificacion: Mapping[int, int] = field(default_factory=dict, hash=False)
 
     @property
     def nombres_aceptados(self) -> tuple[str, ...]:
@@ -27,37 +26,12 @@ class Campo:
 
 
 @dataclass(frozen=True)
-class Proporcion:
-    clave: str
-    parte: str
-    total: str
-
-
-@dataclass(frozen=True)
-class Derivada:
-    clave: str
-    origen: str
-    valor_por_origen: Mapping[int, int] = field(hash=False)
-
-
-@dataclass(frozen=True)
 class Esquema:
     campos: tuple[Campo, ...]
-    proporciones: tuple[Proporcion, ...] = ()
-    derivadas: tuple[Derivada, ...] = ()
-
-    @property
-    def claves_directas(self) -> tuple[str, ...]:
-        usadas = {clave for proporcion in self.proporciones for clave in (proporcion.parte, proporcion.total)}
-        return tuple(campo.clave for campo in self.campos if campo.clave not in usadas)
 
     @property
     def features(self) -> tuple[str, ...]:
-        return (
-            *self.claves_directas,
-            *(derivada.clave for derivada in self.derivadas),
-            *(proporcion.clave for proporcion in self.proporciones),
-        )
+        return tuple(campo.clave for campo in self.campos)
 
 
 CATEGORIAS_COBERTURA_SALUD = {

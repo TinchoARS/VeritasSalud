@@ -4,7 +4,7 @@ Actor de Apify que estima la **clase de ingreso** de una persona joven que traba
 
 * **Actor:** [`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp)
 * **Repositorio:** [`TinchoARS/VeritasSalud`](https://github.com/TinchoARS/VeritasSalud)
-* **App de AppSheet (VeritasSalud):** [Abrir la app](https://www.appsheet.com/start/0aaf9ff1-0a62-40d0-94e1-fe8281da9428?platform=desktop)
+* **App de AppSheet (VeritasSalud):** [Abrir la app](https://www.appsheet.com/start/0aaf9ff1-0a62-40d0-94e1-fe8281da9428?platform=desktop) (pide iniciar sesión con Google)
 * **Escenario de Make (público):** [ObraSocialApp - Clientes (AppSheet) → Apify → Clientes](https://us2.make.com/public/shared-scenario/2lFqxZH6DS4/obra-social-app-clientes-app-sheet-ap)
 
 |Clase|Ingreso mensual de la ocupación principal|
@@ -61,7 +61,7 @@ VeritasSalud/
 │   └── errores.py           # excepciones propias
 ├── modelos/
 │   └── modelo.pkl           # modelo entrenado (el Actor solo hace inferencia)
-├── tests/                   # 156 tests con pytest (incluye el modelo real)
+├── tests/                   # 153 tests con pytest (los que usan modelo, usan el real)
 ├── docs/
 │   ├── make-workflow.png    # captura del escenario de Make
 │   └── metrica-negocio.jpeg # métrica de negocio por Tier
@@ -129,7 +129,7 @@ curl -X POST "https://api.apify.com/v2/acts/tinchoars~obrasocialapp/run-sync-get
 |`preprocesamiento.preprocesar_respuestas()`|Respuestas de un formulario|`RespuestaProcesada` (valores + errores)|Convierte cada respuesta según su tipo (número, entero, código EPH o categoría), valida obligatorios y rangos, y junta todos los errores del formulario|
 |`normalizacion.convertir_numero()`, `convertir_codigo()`, `convertir_categoria()`|Texto o número|Número, código EPH o categoría|Conversores puros: números en formato argentino (`$ 1.234,56`), etiquetas → código EPH, opciones → el texto que vio el modelo|
 |`preprocesamiento.a_features()`|Valores validados|Fila con las 10 features en el orden del modelo|Arma la fila que espera el pipeline|
-|`modelo.cargar_modelo()`|`modelos/modelo.pkl`|`ModeloCargado` (pipeline, cortes, features, versión)|Lee el pickle con un `Unpickler` restringido (solo clases de scikit-learn, numpy y scipy). Valida que tenga `predict()`, que los cortes sean crecientes y que las features coincidan con el formulario|
+|`modelo.cargar_modelo()`|`modelos/modelo.pkl`|`ModeloCargado` (pipeline, cortes, features, versión)|Lee el pickle con un `Unpickler` restringido (solo clases de scikit-learn, numpy y scipy). Valida que sea un paquete con `modelo`, `features` y `cortes`, que el modelo tenga `predict()`, que los cortes sean crecientes y que las features coincidan con el formulario|
 |`modelo.predecir()`|Filas de features|Clases 1, 2 o 3|Predice el ingreso (en escala logarítmica) y lo convierte en clase con los cortes: `np.digitize(prediccion, cortes) + 1`|
 |`salidas.armar_resultado()`, `armar_rechazo()`|Clase o errores, y ciudad|Ítem del dataset|Agrega el tramo en pesos, la ciudad y la región. No copia ninguna respuesta de la persona|
 |`salidas.resumir()`|Resultados de la ejecución|`{total, validos, invalidos, version_modelo}`|Resumen que se guarda en `RESUMEN`|
@@ -237,13 +237,13 @@ El proyecto está **en producción**: la app, el escenario de Make y el Actor es
 
 |Pieza|Link público|Estado|
 |-|-|-|
-|App de AppSheet (VeritasSalud)|[Abrir la app](https://www.appsheet.com/start/0aaf9ff1-0a62-40d0-94e1-fe8281da9428?platform=desktop)|Pública|
+|App de AppSheet (VeritasSalud)|[Abrir la app](https://www.appsheet.com/start/0aaf9ff1-0a62-40d0-94e1-fe8281da9428?platform=desktop)|Pública, pide iniciar sesión con Google|
 |Escenario de Make|[ObraSocialApp - Clientes (AppSheet) → Apify → Clientes](https://us2.make.com/public/shared-scenario/2lFqxZH6DS4/obra-social-app-clientes-app-sheet-ap)|Activo, corre cada 15 minutos|
 |Actor de Apify|[`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp)|Público, build en producción|
 
 Cómo ver el flujo completo:
 
-1. Entrá a la app y completá el formulario de la pestaña **Mis Datos**.
+1. Entrá a la app con tu cuenta de Google y completá el formulario de la pestaña **Mis Datos**.
 2. La app guarda tus respuestas en la planilla `Clientes`, como fila sin procesar.
 3. En la próxima pasada (como mucho 15 minutos), Make toma tu fila, la pasa a códigos y llama al Actor.
 4. El Actor devuelve tu clase de ingreso. Make la escribe como `Tier` en tu fila y marca `Procesado` = TRUE.

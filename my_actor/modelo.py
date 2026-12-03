@@ -1,4 +1,5 @@
 import hashlib
+import io
 import pickle
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -19,22 +20,15 @@ BUILTINS_PERMITIDOS = frozenset({'slice', 'set', 'frozenset', 'complex', 'bytear
 MODULO_COMPILADO_DE_PERDIDAS = '_loss'
 PREFIJO_DE_PERDIDAS_COMPILADAS = 'Cy'
 CANTIDAD_DE_CORTES = len(CLASES_DE_INGRESO) - 1
+CLAVES_DEL_PAQUETE = ('modelo', 'features', 'cortes')
 
 
 @dataclass(frozen=True)
 class ModeloCargado:
     estimador: Any
     features: tuple[str, ...]
+    cortes: tuple[float, ...]
     version: str
-    cortes: tuple[float, ...] | None = None
-
-
-@dataclass(frozen=True)
-class ContenidoDelPickle:
-    estimador: Any
-    features: Sequence[str] | None
-    version: str | None
-    cortes: object | None
 
 
 class LectorDeModelo(pickle.Unpickler):
@@ -48,56 +42,39 @@ class LectorDeModelo(pickle.Unpickler):
         raise pickle.UnpicklingError(f'{modulo}.{nombre} no está permitido en el pickle del modelo')
 
 
-def cargar_modelo(ruta: Path = MODELO_PATH, features_esperadas: Sequence[str] | None = None) -> ModeloCargado:
+def cargar_modelo(ruta: Path = MODELO_PATH, features_esperadas: Sequence[str] = ESQUEMA.features) -> ModeloCargado:
     if not ruta.is_file():
         raise ModeloInvalido(f'No se encontró el modelo en modelos/{ruta.name}')
-    contenido = desempaquetar(leer_pickle(ruta))
-    estimador = validar_estimador(contenido.estimador)
+    contenido = ruta.read_bytes()
+    paquete = validar_paquete(leer_pickle(contenido))
     return ModeloCargado(
-        estimador=estimador,
-        features=validar_features(estimador, contenido.features, features_esperadas or ESQUEMA.features),
-        version=contenido.version or hash_de_archivo(ruta),
-        cortes=validar_salida(estimador, contenido.cortes),
+        estimador=validar_estimador(paquete['modelo']),
+        features=validar_features(paquete['features'], features_esperadas),
+        cortes=validar_cortes(paquete['cortes']),
+        version=str(paquete.get('version') or calcular_hash(contenido)),
     )
 
 
-def leer_pickle(ruta: Path) -> object:
+def leer_pickle(contenido: bytes) -> object:
     try:
-        with ruta.open('rb') as archivo:
-            return LectorDeModelo(archivo).load()
+        return LectorDeModelo(io.BytesIO(contenido)).load()
     except Exception as error:
         raise ModeloInvalido(f'No se pudo leer el pickle: {type(error).__name__}: {error}') from error
 
 
-def desempaquetar(contenido: object) -> ContenidoDelPickle:
-    if isinstance(contenido, Mapping):
-        version = contenido.get('version')
-        return ContenidoDelPickle(
-            estimador=contenido.get('modelo'),
-            features=contenido.get('features'),
-            version=None if version is None else str(version),
-            cortes=contenido.get('cortes'),
-        )
-    return ContenidoDelPickle(contenido, getattr(contenido, 'feature_names_in_', None), None, None)
+def validar_paquete(contenido: object) -> Mapping[str, Any]:
+    if not isinstance(contenido, Mapping):
+        raise ModeloInvalido(f'El pickle debe ser un paquete con las claves {list(CLAVES_DEL_PAQUETE)}')
+    faltantes = [clave for clave in CLAVES_DEL_PAQUETE if clave not in contenido]
+    if faltantes:
+        raise ModeloInvalido(f'Al paquete del modelo le faltan las claves {faltantes}')
+    return contenido
 
 
 def validar_estimador(estimador: Any) -> Any:
     if not callable(getattr(estimador, 'predict', None)):
-        raise ModeloInvalido('El pickle no contiene un estimador con predict()')
+        raise ModeloInvalido('El paquete no contiene un estimador con predict()')
     return estimador
-
-
-def validar_salida(estimador: Any, cortes: object | None) -> tuple[float, ...] | None:
-    if cortes is None:
-        validar_clases(estimador)
-        return None
-    return validar_cortes(cortes)
-
-
-def validar_clases(estimador: Any) -> None:
-    clases = getattr(estimador, 'classes_', None)
-    if clases is not None and not {a_valor_nativo(clase) for clase in clases} <= set(CLASES_DE_INGRESO):
-        raise ModeloInvalido(f'El modelo debe predecir las clases de ingreso {CLASES_DE_INGRESO}')
 
 
 def validar_cortes(cortes: object) -> tuple[float, ...]:
@@ -110,11 +87,7 @@ def validar_cortes(cortes: object) -> tuple[float, ...]:
     return valores
 
 
-def validar_features(
-    estimador: Any, features_declaradas: Sequence[str] | None, features_esperadas: Sequence[str]
-) -> tuple[str, ...]:
-    if features_declaradas is None:
-        return validar_cantidad_de_features(estimador, tuple(features_esperadas))
+def validar_features(features_declaradas: Sequence[str], features_esperadas: Sequence[str]) -> tuple[str, ...]:
     declaradas = tuple(str(feature) for feature in features_declaradas)
     faltantes = sorted(set(declaradas) - set(features_esperadas))
     sobrantes = sorted(set(features_esperadas) - set(declaradas))
@@ -126,30 +99,14 @@ def validar_features(
     return declaradas
 
 
-def validar_cantidad_de_features(estimador: Any, features_esperadas: tuple[str, ...]) -> tuple[str, ...]:
-    cantidad_del_modelo = getattr(estimador, 'n_features_in_', None)
-    if cantidad_del_modelo is not None and cantidad_del_modelo != len(features_esperadas):
-        raise ModeloInvalido(
-            f'El modelo espera {cantidad_del_modelo} features y el preprocesamiento genera {len(features_esperadas)}'
-        )
-    return features_esperadas
-
-
-def hash_de_archivo(ruta: Path) -> str:
-    return hashlib.sha256(ruta.read_bytes()).hexdigest()[:CARACTERES_HASH_VERSION]
+def calcular_hash(contenido: bytes) -> str:
+    return hashlib.sha256(contenido).hexdigest()[:CARACTERES_HASH_VERSION]
 
 
 def predecir(modelo: ModeloCargado, filas: Sequence[Mapping[str, object]]) -> list[int]:
     tabla = pd.DataFrame(list(filas), columns=list(modelo.features))
-    prediccion = modelo.estimador.predict(tabla)
-    if modelo.cortes is None:
-        return [int(clase) for clase in prediccion]
-    return clasificar_por_cortes(prediccion, modelo.cortes)
+    return clasificar_por_cortes(modelo.estimador.predict(tabla), modelo.cortes)
 
 
 def clasificar_por_cortes(prediccion: Sequence[float], cortes: Sequence[float]) -> list[int]:
     return [CLASES_DE_INGRESO[posicion] for posicion in np.digitize(prediccion, cortes)]
-
-
-def a_valor_nativo(valor: object) -> object:
-    return valor.item() if callable(getattr(valor, 'item', None)) else valor

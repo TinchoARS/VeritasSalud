@@ -1,9 +1,10 @@
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import cache
 
 from my_actor.errores import ValorInvalido
-from my_actor.esquema import ESQUEMA, Campo, Derivada, Esquema, Proporcion, TipoCampo
+from my_actor.esquema import ESQUEMA, Campo, Esquema, TipoCampo
 from my_actor.normalizacion import (
     convertir_categoria,
     convertir_codigo,
@@ -48,14 +49,19 @@ def preprocesar_respuestas(respuestas: Mapping[str, object], esquema: Esquema = 
             valores[campo.clave] = resolver_valor(campo, unificadas)
         except ValorInvalido as error:
             errores.append(ErrorDeCampo(campo.clave, str(error)))
-    errores.extend(validar_proporciones(valores, esquema.proporciones))
     return RespuestaProcesada(valores, tuple(errores))
 
 
-def unificar_claves(respuestas: Mapping[str, object], campos: Sequence[Campo]) -> dict[str, object]:
-    clave_por_pregunta = {
-        normalizar_texto(nombre): campo.clave for campo in campos for nombre in campo.nombres_aceptados
-    }
+@cache
+def indexar_preguntas(campos: tuple[Campo, ...]) -> dict[str, str]:
+    clave_por_pregunta: dict[str, str] = {}
+    for campo in campos:
+        clave_por_pregunta.update(dict.fromkeys(map(normalizar_texto, campo.nombres_aceptados), campo.clave))
+    return clave_por_pregunta
+
+
+def unificar_claves(respuestas: Mapping[str, object], campos: tuple[Campo, ...]) -> dict[str, object]:
+    clave_por_pregunta = indexar_preguntas(campos)
     unificadas: dict[str, object] = {}
     for pregunta, valor in respuestas.items():
         clave = clave_por_pregunta.get(normalizar_texto(pregunta))
@@ -77,7 +83,7 @@ def convertir_valor(valor: object, campo: Campo) -> float | str:
     if isinstance(convertido, str):
         return convertido
     validar_rango(convertido, campo)
-    return campo.recodificacion.get(convertido, convertido)
+    return convertido
 
 
 def validar_rango(valor: float, campo: Campo) -> None:
@@ -87,32 +93,5 @@ def validar_rango(valor: float, campo: Campo) -> None:
         raise ValorInvalido(f'mayor que el máximo permitido ({campo.maximo:g})')
 
 
-def validar_proporciones(valores: Mapping[str, Valor], proporciones: Sequence[Proporcion]) -> list[ErrorDeCampo]:
-    return [
-        ErrorDeCampo(proporcion.parte, f'no puede superar a {proporcion.total}')
-        for proporcion in proporciones
-        if supera_al_total(valores, proporcion)
-    ]
-
-
-def supera_al_total(valores: Mapping[str, Valor], proporcion: Proporcion) -> bool:
-    parte, total = valores.get(proporcion.parte), valores.get(proporcion.total)
-    return parte is not None and total is not None and parte > total
-
-
-def calcular_proporcion(valores: Mapping[str, Valor], proporcion: Proporcion) -> float | None:
-    parte, total = valores.get(proporcion.parte), valores.get(proporcion.total)
-    if parte is None or not total:
-        return None
-    return parte / total
-
-
-def calcular_derivada(valores: Mapping[str, Valor], derivada: Derivada) -> int | None:
-    return derivada.valor_por_origen.get(valores.get(derivada.origen))
-
-
 def a_features(valores: Mapping[str, Valor], esquema: Esquema = ESQUEMA) -> dict[str, float | str]:
-    features: dict[str, Valor] = {clave: valores[clave] for clave in esquema.claves_directas}
-    features.update({derivada.clave: calcular_derivada(valores, derivada) for derivada in esquema.derivadas})
-    features.update({proporcion.clave: calcular_proporcion(valores, proporcion) for proporcion in esquema.proporciones})
-    return {clave: math.nan if valor is None else valor for clave, valor in features.items()}
+    return {clave: math.nan if valores[clave] is None else valores[clave] for clave in esquema.features}

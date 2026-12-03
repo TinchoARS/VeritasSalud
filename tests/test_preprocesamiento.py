@@ -2,47 +2,11 @@ import math
 
 import pytest
 
-from my_actor.esquema import (
-    AGLOMERADOS,
-    CODIGOS_AGLOMERADO,
-    ESQUEMA,
-    Campo,
-    Derivada,
-    Esquema,
-    Proporcion,
-    TipoCampo,
-)
+from my_actor.esquema import AGLOMERADOS, CODIGOS_AGLOMERADO, ESQUEMA
 from my_actor.normalizacion import normalizar_texto
 from my_actor.preprocesamiento import ErrorDeCampo, a_features, preprocesar_respuestas, unificar_claves
 from my_actor.salidas import describir_ubicacion
-from tests.conftest import CAMPOS_DE_PRUEBA, ESQUEMA_DE_PRUEBA, FEATURES_DE_PRUEBA
-
-ESQUEMA_CON_PROPORCION = Esquema(
-    (
-        Campo('edad', TipoCampo.ENTERO),
-        Campo('ocupados', TipoCampo.ENTERO, obligatorio=False, minimo=1),
-        Campo('miembros', TipoCampo.ENTERO, obligatorio=False, minimo=1),
-    ),
-    (Proporcion('ratio', parte='ocupados', total='miembros'),),
-)
-
-ESQUEMA_CON_DERIVADA = Esquema(
-    (Campo('ciudad', TipoCampo.CODIGO, opciones={'norte': 1, 'sur': 2}, recodificacion={2: 9}),),
-    derivadas=(Derivada('nivel', origen='ciudad', valor_por_origen={1: 5, 9: 3}),),
-)
-
-FORMULARIO_REAL_COMPLETO = {
-    'Cobertura de salud': 'Obra social',
-    'Edad': '27',
-    'Nivel educativo': 'Universitario completo',
-    '¿Tu empleo está registrado?': 'Sí',
-    'Sexo': 'Mujer',
-    '¿Cuántas personas trabajan junto a usted en su ocupación principal?': 'De 6 a 40',
-    '¿Cuántas horas trabajaste la semana pasada en tu ocupación principal?': '40',
-    '¿Qué calificación tiene tu ocupación?': 'Técnica',
-    'Ciudad': 'Gran Rosario',
-    '¿Alquilás la vivienda donde vivís?': 'Sí',
-}
+from tests.conftest import CAMPOS_DE_PRUEBA, ESQUEMA_DE_PRUEBA, FEATURES_DE_PRUEBA, FORMULARIO_REAL_COMPLETO
 
 
 def test_unificar_claves_mapea_preguntas_del_formulario_a_claves_internas() -> None:
@@ -80,23 +44,6 @@ def test_a_features_respeta_el_orden_y_convierte_faltantes_en_nan(respuestas_val
     assert tuple(features) == FEATURES_DE_PRUEBA
     assert features['edad'] == 34
     assert math.isnan(features['region'])
-
-
-def test_la_proporcion_reemplaza_a_sus_campos_en_las_features() -> None:
-    procesada = preprocesar_respuestas({'edad': 30, 'ocupados': 1, 'miembros': 4}, ESQUEMA_CON_PROPORCION)
-    assert ESQUEMA_CON_PROPORCION.features == ('edad', 'ratio')
-    assert a_features(procesada.valores, ESQUEMA_CON_PROPORCION) == {'edad': 30, 'ratio': 0.25}
-
-
-def test_la_proporcion_sin_alguna_de_sus_partes_queda_en_nan() -> None:
-    procesada = preprocesar_respuestas({'edad': 30, 'ocupados': 1}, ESQUEMA_CON_PROPORCION)
-    assert procesada.es_valida
-    assert math.isnan(a_features(procesada.valores, ESQUEMA_CON_PROPORCION)['ratio'])
-
-
-def test_la_parte_no_puede_superar_al_total() -> None:
-    procesada = preprocesar_respuestas({'edad': 30, 'ocupados': 5, 'miembros': 3}, ESQUEMA_CON_PROPORCION)
-    assert procesada.errores == (ErrorDeCampo('ocupados', 'no puede superar a miembros'),)
 
 
 def test_el_esquema_real_genera_las_features_del_modelo_entrenado_en_su_orden() -> None:
@@ -237,24 +184,6 @@ def test_el_aglomerado_es_obligatorio_porque_lo_usa_el_modelo() -> None:
 def test_la_edad_queda_en_la_franja_del_entrenamiento(edad: str, motivo: str) -> None:
     errores = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, 'Edad': edad}).errores
     assert errores == (ErrorDeCampo('edad', motivo),)
-
-
-@pytest.mark.parametrize(
-    ('ciudad', 'esperado'),
-    [('Norte', {'ciudad': 1, 'nivel': 5}), ('2', {'ciudad': 9, 'nivel': 3})],
-)
-def test_la_derivada_y_la_recodificacion_arman_features_desde_otro_campo(ciudad: str, esperado: dict[str, int]) -> None:
-    procesada = preprocesar_respuestas({'ciudad': ciudad}, ESQUEMA_CON_DERIVADA)
-    assert ESQUEMA_CON_DERIVADA.features == ('ciudad', 'nivel')
-    assert a_features(procesada.valores, ESQUEMA_CON_DERIVADA) == esperado
-
-
-def test_la_derivada_sin_origen_queda_en_nan() -> None:
-    esquema = Esquema(
-        (Campo('ciudad', TipoCampo.CODIGO, obligatorio=False, opciones={'norte': 1}),),
-        derivadas=(Derivada('nivel', origen='ciudad', valor_por_origen={1: 5}),),
-    )
-    assert math.isnan(a_features(preprocesar_respuestas({}, esquema).valores, esquema)['nivel'])
 
 
 def test_las_etiquetas_de_aglomerado_no_se_pisan_al_normalizarlas() -> None:
