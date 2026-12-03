@@ -10,6 +10,7 @@ from my_actor.esquema import (
     CODIGOS_TAMANO_ESTABLECIMIENTO,
     EDAD_MAXIMA,
     EDAD_MINIMA,
+    FRANJA_DE_EDAD_DEL_ENTRENAMIENTO,
     LIMITES_DE_INGRESO,
 )
 from my_actor.modelo import ModeloCargado, predecir
@@ -136,4 +137,17 @@ def test_el_tamano_del_establecimiento_no_cambia_la_prediccion(modelo_real: Mode
 def test_la_muestra_cubre_las_coberturas_y_la_franja_de_edad_del_entrenamiento() -> None:
     muestra = leer_muestra_de_entrenamiento()
     assert set(muestra['cobertura_salud']) == {'obra_social', 'prepaga', 'sin_cobertura'}
-    assert muestra['edad'].between(EDAD_MINIMA, EDAD_MAXIMA).all()
+    assert muestra['edad'].between(*FRANJA_DE_EDAD_DEL_ENTRENAMIENTO).all()
+
+
+@pytest.mark.parametrize(
+    ('edad', 'borde'),
+    [(EDAD_MINIMA, FRANJA_DE_EDAD_DEL_ENTRENAMIENTO[0]), (EDAD_MAXIMA, FRANJA_DE_EDAD_DEL_ENTRENAMIENTO[1])],
+)
+def test_fuera_de_la_franja_del_entrenamiento_el_modelo_predice_como_en_el_borde(
+    modelo_real: ModeloCargado, edad: int, borde: int
+) -> None:
+    filas = leer_muestra_de_entrenamiento()[list(modelo_real.features)]
+    fuera = predecir(modelo_real, filas.assign(edad=edad).to_dict('records'))
+    en_el_borde = predecir(modelo_real, filas.assign(edad=borde).to_dict('records'))
+    assert fuera == en_el_borde

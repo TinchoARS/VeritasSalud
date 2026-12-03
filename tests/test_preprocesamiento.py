@@ -179,11 +179,18 @@ def test_el_aglomerado_es_obligatorio_porque_lo_usa_el_modelo() -> None:
 
 @pytest.mark.parametrize(
     ('edad', 'motivo'),
-    [('17', 'menor que el mínimo permitido (18)'), ('31', 'mayor que el máximo permitido (30)')],
+    [('0', 'menor que el mínimo permitido (1)'), ('121', 'mayor que el máximo permitido (120)')],
 )
-def test_la_edad_queda_en_la_franja_del_entrenamiento(edad: str, motivo: str) -> None:
+def test_la_edad_tiene_que_ser_una_edad_valida(edad: str, motivo: str) -> None:
     errores = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, 'Edad': edad}).errores
     assert errores == (ErrorDeCampo('edad', motivo),)
+
+
+@pytest.mark.parametrize('edad', ['17', '31', '45', '70'])
+def test_se_aceptan_edades_fuera_de_la_franja_del_entrenamiento(edad: str) -> None:
+    procesada = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, 'Edad': edad})
+    assert procesada.es_valida
+    assert procesada.valores['edad'] == int(edad)
 
 
 def test_las_etiquetas_de_aglomerado_no_se_pisan_al_normalizarlas() -> None:

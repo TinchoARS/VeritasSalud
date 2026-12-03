@@ -1,11 +1,11 @@
 # ObraSocialApp: clase de ingreso a partir de un formulario
 
-Actor de Apify que estima la **clase de ingreso** de una persona joven que trabaja (de **18 a 30 años**) a partir de las **10 respuestas de un formulario**. Usa un modelo de machine learning entrenado con la [Encuesta Permanente de Hogares (EPH) del INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos). La app de AppSheet **VeritasSalud** usa esa clase como perfil de gasto del cliente, para mostrarle los planes de salud de su ciudad y de su rango de precios.
+Actor de Apify que estima la **clase de ingreso** de una persona que trabaja a partir de las **10 respuestas de un formulario**. Usa un modelo de machine learning entrenado con la [Encuesta Permanente de Hogares (EPH) del INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos), sobre personas ocupadas de 18 a 30 años. La web **Veritas Salud** usa esa clase como perfil de gasto para mostrarle a cada persona los planes de salud de su ciudad, su edad y su rango de precios.
 
 * **Actor:** [`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp)
-* **Repositorio:** [`TinchoARS/VeritasSalud`](https://github.com/TinchoARS/VeritasSalud)
-* **App de AppSheet (VeritasSalud):** [Abrir la app](https://www.appsheet.com/start/0aaf9ff1-0a62-40d0-94e1-fe8281da9428?platform=desktop) (pide iniciar sesión con Google)
-* **Escenario de Make (público):** [ObraSocialApp - Clientes (AppSheet) → Apify → Clientes](https://us2.make.com/public/shared-scenario/2lFqxZH6DS4/obra-social-app-clientes-app-sheet-ap)
+* **Repositorio del Actor y del modelo:** [`TinchoARS/VeritasSalud`](https://github.com/TinchoARS/VeritasSalud)
+* **Web Veritas Salud:** [veritas-salud.vercel.app](https://veritas-salud.vercel.app), con su código en [`TinchoARS/VeritasSalud-Web`](https://github.com/TinchoARS/VeritasSalud-Web)
+* **Escenario de Make:** `Veritas Salud - Web → Apify → respuesta` (webhook)
 
 |Clase|Ingreso mensual de la ocupación principal|
 |-|-|
@@ -20,22 +20,23 @@ Para cada respuesta devuelve la clase con su tramo en pesos, la **ciudad** (aglo
 ## 1. Arquitectura y flujo
 
 ```text
-App AppSheet ──▶ Google Sheets "Clientes" ──▶ Make (schedule cada 15 min + ETL: textos a códigos)
-──▶ Apify ObraSocialApp (validación + preprocesamiento + inferencia) ──▶ Dataset de Apify
-──▶ Make (escribe Tier y Procesado) ──▶ Google Sheets "Clientes" ──▶ App: planes según clase, región y edad
+Web Veritas Salud (Vercel) ──▶ POST /api/consulta: valida las 10 respuestas
+──▶ Make: webhook ──▶ Apify ObraSocialApp, ejecución sincrónica (validación + preprocesamiento + inferencia)
+──▶ Make: lee el dataset y responde a la web (unos 4 s) ──▶ Web: planes según Tier, ciudad y edad
+                    └─▶ si la persona dejó su correo y dio permiso: fila en una planilla privada de Google Sheets
 ```
-
-![Escenario de Make: Leer planilla Clientes → ETL: textos a códigos (JSON) → Ejecutar ObraSocialApp → Leer predicciones → Escribir Tier y Procesado](docs/make-workflow.png)
 
 |Etapa|Dónde|Qué hace|
 |-|-|-|
-|Trigger|Make|Corre cada 15 minutos y lee la planilla `Clientes`. Se queda solo con las filas que no tienen `Procesado` = TRUE. Si no hay pendientes, termina sin llamar a Apify.|
-|ETL|Make|Pasa las respuestas de la app al formato del Actor (por ejemplo Masculino → 1, Gran Rosario → 4, inquilino TRUE → 1). Junta todos los pendientes en un solo input y usa el número de fila como `id_respuesta`.|
+|Formulario|Web|La persona completa 3 pasos. La web valida las respuestas con el mismo esquema del formulario y las manda al webhook de Make con un identificador al azar (`web-<uuid>`). El correo, si lo hay, va aparte y nunca llega al Actor.|
+|Llamada al Actor|Make|Ejecuta el Actor en modo sincrónico, con un solo formulario en el input.|
 |Preprocesamiento|Apify|Valida la forma del input, reconoce cada pregunta y convierte cada respuesta al código que vio el modelo. Junta todos los errores de cada formulario.|
 |Inferencia|Apify|Ejecuta `modelos/modelo.pkl` solo con los formularios válidos. Un formulario inválido no frena al resto.|
-|Destino|Make → Sheets|Escribe `Tier` = clase de ingreso (o `Revisar datos: <campos>` si fue inválido) y `Procesado` = TRUE en la fila de cada cliente.|
+|Respuesta|Make → Web|Lee el ítem del dataset y responde al webhook con el estado, la clase, la ciudad y los campos con error. La web cruza la clase con el catálogo de planes y los muestra en la misma página.|
+|Registro opcional|Make → Sheets|Si la persona dejó su correo, aceptó guardarlo y el resultado es `ok`, agrega una fila con fecha, identificador, correo, Tier, ciudad, edad y cobertura en una planilla privada.|
+|Errores|Make → Web|Si Apify falla, Make responde con error y la web ofrece volver a intentar. Si el Actor marca el formulario como inválido, la web dice qué campos revisar.|
 
-Se usa un **batch cada 15 minutos** y no un webhook por respuesta. El motivo es que procesar 1 o 1000 formularios en una ejecución cuesta casi lo mismo (ver [costo](#7-costo-computacional-de-una-corrida-de-inferencia)).
+Cada consulta de la web es **una ejecución con un solo formulario**, porque la persona espera el resultado en la página. El Actor también acepta hasta 1000 formularios por ejecución para procesar en lote, que es lo más barato cuando no hace falta la respuesta al instante (ver [costo](#7-costo-computacional-de-una-corrida-de-inferencia)).
 
 ---
 
@@ -61,9 +62,9 @@ VeritasSalud/
 │   └── errores.py           # excepciones propias
 ├── modelos/
 │   └── modelo.pkl           # modelo entrenado (el Actor solo hace inferencia)
-├── tests/                   # 153 tests con pytest (los que usan modelo, usan el real)
+├── tests/                   # 159 tests con pytest (los que usan modelo, usan el real)
 ├── docs/
-│   ├── make-workflow.png    # captura del escenario de Make
+│   ├── make-workflow.png    # captura del escenario anterior de Make (app de AppSheet)
 │   └── metrica-negocio.jpeg # métrica de negocio por Tier
 ├── colab/                   # notebooks de Google Colab (no entran al Actor)
 │   ├── eph_limpieza_nuevo.ipynb  # limpieza de la EPH (bases hogar e individual)
@@ -99,10 +100,13 @@ apify call tinchoars/obrasocialapp --input-file=storage/key_value_stores/default
 
 ### Desde Make
 
-1. Agregá el módulo **Apify → Run an Actor**, elegí `tinchoars/obrasocialapp` y activá la ejecución sincrónica.
-2. En el input mandá `formularios`: una lista con un elemento por respuesta, cada uno con `id_respuesta` y `respuestas`.
-3. Leé los resultados con **Apify → Get Dataset Items**, usando el `defaultDatasetId` de la ejecución.
-4. Separá por `estado`: con `ok` usá `clase_ingreso` y el tramo; con `invalido` mirá `errores`.
+Así está armado el escenario que usa la web:
+
+1. **Webhooks → Custom webhook** recibe `id_consulta`, `entrada` (el input del Actor como texto JSON), `email`, `edad` y `cobertura`.
+2. **Apify → Run an Actor** con `tinchoars/obrasocialapp`, ejecución sincrónica e input `{{1.entrada}}`: `formularios` con un elemento que trae `id_respuesta` y `respuestas`.
+3. **Apify → Get Dataset Items** con el `defaultDatasetId` de la ejecución.
+4. **Webhooks → Webhook response** devuelve el resultado a la web en JSON. Con `ok` va la `clase_ingreso`; con `invalido`, los campos de `errores`.
+5. **Google Sheets → Add a row** solo si hay correo y el estado es `ok`.
 
 ### Desde la consola o por API
 
@@ -123,7 +127,7 @@ curl -X POST "https://api.apify.com/v2/acts/tinchoars~obrasocialapp/run-sync-get
 
 |Función|Input|Output|Descripción|
 |:---|:---|:---|:---|
-|Make: módulo *ETL: textos a códigos*|Filas pendientes de la planilla `Clientes`|`{"formularios": [...]}`|Traduce las opciones de la app a los códigos del Actor y arma un solo input con todos los pendientes|
+|Web: `buildAnswers()` (`public/schema.js` del [repo de la web](https://github.com/TinchoARS/VeritasSalud-Web))|Respuestas del formulario web|Respuestas con las claves internas del Actor|Revisa que cada opción exista y que los números estén en rango antes de llamar a Make. Las opciones de la web ya usan etiquetas que el Actor reconoce|
 |`entrada.leer_formularios()`|Input JSON del Actor|Lista de `Formulario(id_respuesta, respuestas)`|Valida la forma del input: de 1 a 1000 formularios, cada uno con `id_respuesta` y `respuestas` (también como texto JSON). Si no la cumple, la ejecución falla con un mensaje claro|
 |`preprocesamiento.unificar_claves()`|Respuestas con el texto de cada pregunta|Respuestas con la clave interna|Reconoce cada pregunta sin importar mayúsculas, acentos ni signos. Ignora las columnas que no son del modelo (mail, nombre, fecha)|
 |`preprocesamiento.preprocesar_respuestas()`|Respuestas de un formulario|`RespuestaProcesada` (valores + errores)|Convierte cada respuesta según su tipo (número, entero, código EPH o categoría), valida obligatorios y rangos, y junta todos los errores del formulario|
@@ -223,8 +227,8 @@ Medido en ejecuciones reales en Apify (build 0.1.9, 1 GB de memoria):
 |Costo total en Apify|~0,0005 USD|~0,0056 USD|
 
 * **Costo estimado por 1.000 registros:** ~0,006 USD si van en una sola ejecución. Casi todo es la escritura de los 1000 ítems en el dataset (0,005 USD). El cómputo es menos de 0,0005 USD.
-* Casi todo el tiempo de una corrida es el arranque y la carga del modelo. Por eso conviene el batch: 1000 respuestas en ejecuciones separadas costarían unos 0,50 USD, unas 90 veces más.
-* **Peor caso con Make cada 15 minutos** y clientes nuevos en todas las pasadas: 2.880 ejecuciones al mes, alrededor de 1,50 USD. Make no llama a Apify cuando no hay pendientes.
+* Casi todo el tiempo de una corrida es el arranque y la carga del modelo. Por eso, para procesar muchas respuestas juntas conviene el lote: 1000 respuestas en ejecuciones separadas costarían unos 0,50 USD, unas 90 veces más.
+* **Con la web**, cada consulta es una ejecución: unos 0,0005 USD de Apify. En Make cada consulta usa 4 o 5 créditos, así que el plan gratis (1000 créditos al mes) alcanza para unas 200 consultas, unos 0,10 USD de Apify.
 * El Actor usa unos 130 MB: se puede bajar la memoria a 512 MB en las opciones de ejecución.
 
 ---
@@ -233,23 +237,23 @@ Medido en ejecuciones reales en Apify (build 0.1.9, 1 GB de memoria):
 
 ### Probalo en vivo
 
-El proyecto está **en producción**: la app, el escenario de Make y el Actor están publicados y corriendo.
+El proyecto está **en producción**: la web, el escenario de Make y el Actor están publicados y corriendo.
 
-|Pieza|Link público|Estado|
+|Pieza|Link|Estado|
 |-|-|-|
-|App de AppSheet (VeritasSalud)|[Abrir la app](https://www.appsheet.com/start/0aaf9ff1-0a62-40d0-94e1-fe8281da9428?platform=desktop)|Pública, pide iniciar sesión con Google|
-|Escenario de Make|[ObraSocialApp - Clientes (AppSheet) → Apify → Clientes](https://us2.make.com/public/shared-scenario/2lFqxZH6DS4/obra-social-app-clientes-app-sheet-ap)|Activo, corre cada 15 minutos|
+|Web Veritas Salud|[veritas-salud.vercel.app](https://veritas-salud.vercel.app)|Pública, sin registro|
+|Código de la web|[`TinchoARS/VeritasSalud-Web`](https://github.com/TinchoARS/VeritasSalud-Web)|Público|
+|Escenario de Make|`Veritas Salud - Web → Apify → respuesta`|Activo, responde por webhook|
 |Actor de Apify|[`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp)|Público, build en producción|
 
 Cómo ver el flujo completo:
 
-1. Entrá a la app con tu cuenta de Google y completá el formulario de la pestaña **Mis Datos**.
-2. La app guarda tus respuestas en la planilla `Clientes`, como fila sin procesar.
-3. En la próxima pasada (como mucho 15 minutos), Make toma tu fila, la pasa a códigos y llama al Actor.
-4. El Actor devuelve tu clase de ingreso. Make la escribe como `Tier` en tu fila y marca `Procesado` = TRUE.
-5. La app muestra los planes que coinciden con tu región, tu edad y el rango de precios de tu `Tier`.
+1. Entrá a la web y completá los 3 pasos del formulario: sobre vos, tu trabajo y tu hogar.
+2. Si querés, dejá tu correo y aceptá que se guarde junto con el resultado.
+3. La web manda tus respuestas a Make, que ejecuta el Actor.
+4. En unos 4 segundos ves los planes de prepaga de tu ciudad, para tu edad y el rango de precios de tu `Tier`.
 
-Si cambiás tus datos, un bot de la app vuelve a marcar tu fila como no procesada y el próximo batch la recalcula. Para probar solo el modelo, sin la app, usá la consola o la API de Apify ([ver sección 3](#3-actor-de-apify)).
+Para probar solo el modelo, sin la web, usá la consola o la API de Apify ([ver sección 3](#3-actor-de-apify)).
 
 ### Correrlo por tu cuenta
 
@@ -264,7 +268,7 @@ Si cambiás tus datos, un bot de la app vuelve a marcar tu fila como no procesad
 2. **Tests:** `python -m pytest -q`. `tests/test_modelo_real.py` compara la salida del Actor contra el modelo real.
 3. **Actor local:** poné un input en `storage/key_value_stores/default/INPUT.json` y corré `python -m my_actor`. Los resultados quedan en `storage/datasets/default/`.
 4. **Deploy:** `apify login` y después `apify push`.
-5. **Make:** el [escenario es público](https://us2.make.com/public/shared-scenario/2lFqxZH6DS4/obra-social-app-clientes-app-sheet-ap). Necesita conexiones a Google Sheets y a Apify.
+5. **Make y web:** el escenario lleva un webhook, Apify y Google Sheets (este último solo para guardar los correos). La web se despliega en Vercel con la URL del webhook en la variable `MAKE_WEBHOOK_URL`; los pasos están en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#readme).
 6. **Notebooks y datos:** los notebooks de Google Colab (limpieza, análisis exploratorio y entrenamiento) están en [`colab/`](colab/). No entran en la imagen del Actor, que es solo inferencia. Los datos no están en el repositorio: los notebooks los leen desde `/content` de Colab (la EPH se descarga del [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos)). Para cambiar el modelo:
    1. corré `colab/eph_modelo_nuevo.ipynb`, que guarda `modelo_nuevo.pkl`, y copialo sobre `modelos/modelo.pkl`;
    2. ajustá `my_actor/esquema.py` hasta que `cargar_modelo()` no informe features faltantes o sobrantes;
@@ -281,7 +285,7 @@ Todas son **obligatorias**. Las preguntas se reconocen por su texto o por la cla
 |#|Pregunta (o clave interna)|Respuestas aceptadas|
 |-|-|-|
 |1|Cobertura de salud (`cobertura_salud`)|Obra social (o PAMI), Prepaga (o Mutual), Sin cobertura (o Ninguna, No tengo)|
-|2|Edad (`edad`)|Número entero de 18 a 30|
+|2|Edad (`edad`)|Número entero de 1 a 120. El modelo se entrenó con personas de 18 a 30 años: con menos edad predice como si tuviera 18 y con más, como si tuviera 30|
 |3|Nivel educativo (`nivel_educativo`)|Sin instrucción, Primario incompleto, Primario completo, Secundario incompleto, Secundario completo, Universitario incompleto, Universitario completo (terciario también vale), o el código EPH 1–7|
 |4|¿Tu empleo está registrado? (`formalidad_empleo`)|Sí / No (también Registrado / No registrado, En blanco / En negro, Formal / Informal)|
 |5|Sexo (`sexo`)|Varón / Mujer|
@@ -344,8 +348,8 @@ Output: cada formulario genera un ítem en el dataset, en el mismo orden en que 
     "region": "Pampeana",
     "errores": [
       { "campo": "cobertura_salud", "motivo": "opción no reconocida" },
-      { "campo": "edad", "motivo": "mayor que el máximo permitido (30)" },
-      { "campo": "sexo", "motivo": "obligatorio sin respuesta" }
+      { "campo": "sexo", "motivo": "obligatorio sin respuesta" },
+      { "campo": "horas_trabajo", "motivo": "mayor que el máximo permitido (168)" }
     ],
     "version_modelo": "db5a69e676b8"
   }
@@ -363,7 +367,7 @@ Los motivos de error posibles son estos:
 
 ### Limitaciones
 
-* Sirve solo para **personas de 18 a 30 años que trabajan**. Otras edades se rechazan como inválidas.
+* Se entrenó con **personas de 18 a 30 años que trabajan**. Acepta cualquier edad de 1 a 120, pero fuera de esa franja el modelo no distingue edades: predice como si la persona tuviera 18 (si es menor) o 30 (si es mayor), así que para esas edades la estimación es menos confiable.
 * Estima el ingreso de la **ocupación principal** de la persona, no el del hogar.
 * Los montos en pesos corresponden al **período de la encuesta** y no se ajustan por inflación.
 * La pregunta de **cuántas personas trabajan junto a usted** no cambia el resultado: el modelo la requiere, pero no le da peso.
@@ -376,21 +380,21 @@ Los motivos de error posibles son estos:
 * Los logs no muestran respuestas.
 * No uses como `id_respuesta` datos que identifiquen a la persona (mail, DNI, nombre).
 
-### Operación de la app de AppSheet
+### Operación de la web
 
-La app (celular y web) reduce la fricción para que el cliente sea procesado. Guarda los datos en una planilla de Google Sheets, con una fila por usuario: su ID, sus respuestas al cuestionario y las columnas que calcula o edita el escenario de Make.
+La web [Veritas Salud](https://veritas-salud.vercel.app) reemplazó a la app de AppSheet para que la persona vea el resultado sin crear una cuenta ni esperar.
 
-* Cada usuario empieza completando el formulario de la pestaña **Mis Datos**, que lo carga en la base.
-* Cada usuario solo puede ver y editar su propia fila. La app solo envía y recibe los datos de esa fila. Como segunda medida de seguridad, enmascara cualquier otra fila que pudiera mostrarse.
-* Una vez procesado por el modelo, el cliente ve los planes que coinciden con su región, su edad y el rango de precios que le corresponde según su clase (`Tier`).
-* Si el cliente modifica o actualiza sus datos, un bot lo vuelve a marcar como no procesado (`Procesado` = FALSE). Así el próximo batch de Make lo recalcula.
+* No hay inicio de sesión: la persona completa el formulario y ve el resultado en la misma página, en unos segundos.
+* La web revisa las respuestas antes de llamar a Make. Si algo no sirve, dice qué campo revisar.
+* El correo es opcional y solo se guarda si la persona marca el permiso. Va a una planilla privada y nunca llega al Actor.
+* El resultado cruza el `Tier` con la ciudad y la edad: muestra los planes de prepaga del catálogo de la Superintendencia de Servicios de Salud para ese perfil, con precios de referencia.
 
 ### Preguntas frecuentes
 
 **¿Por qué un formulario salió `invalido`?**
 Mirá `errores`: dice qué pregunta falta o qué respuesta no se reconoce. Los casos más comunes son:
 
-* edad fuera de 18–30;
+* un número fuera de rango (edad de 1 a 120, horas de 1 a 168);
 * una opción escrita distinto (por ejemplo «Seguro privado» en cobertura);
 * una ciudad que no está en la EPH.
 
@@ -407,7 +411,7 @@ Solo falla si el input no tiene la forma esperada:
 El mensaje de estado de la ejecución dice cuál es el problema.
 
 **¿Puedo usarlo para personas mayores de 30 o que no trabajan?**
-No. El modelo se entrenó solo con jóvenes de 18 a 30 años con empleo; para otras personas la estimación no sería confiable.
+Acepta cualquier edad, pero el modelo se entrenó solo con jóvenes de 18 a 30 años con empleo. A una persona de más de 30 la evalúa como si tuviera 30. Para quien no trabaja la estimación no tiene sentido, porque el modelo estima el ingreso de la ocupación principal.
 
 **¿Dónde reporto un problema?**
 En la pestaña **Issues** de este Actor en Apify o en los issues del repositorio de GitHub.
