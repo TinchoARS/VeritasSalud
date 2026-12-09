@@ -19,6 +19,7 @@ class Campo:
     opciones: Mapping[str, int | str] = field(default_factory=dict, hash=False)
     minimo: float | None = None
     maximo: float | None = None
+    recodificacion: Mapping[int | str, int | str] = field(default_factory=dict, hash=False)
 
     @property
     def nombres_aceptados(self) -> tuple[str, ...]:
@@ -86,29 +87,28 @@ CODIGOS_SEXO = {
     'femenino': 2,
 }
 
-CODIGOS_TAMANO_ESTABLECIMIENTO = {
-    'hasta 5': 1,
-    'hasta 5 personas': 1,
-    'de 6 a 40': 2,
-    'de 6 a 40 personas': 2,
-    'mas de 40': 3,
-    'mas de 40 personas': 3,
-}
-
-CODIGOS_CALIFICACION_OCUPACION = {
-    'no calificada': 1,
-    'profesion no calificada': 1,
-    'ocupacion no calificada': 1,
-    'operario': 2,
-    'operativa': 2,
-    'tecnico': 3,
-    'tecnica': 3,
-    'profesional': 4,
-}
-
-CODIGOS_INQUILINO = {
+CODIGOS_SI_NO = {
     'si': 1,
     'no': 0,
+}
+
+CODIGOS_CUENTA_PROPIA = {
+    **CODIGOS_SI_NO,
+    'cuenta propia': 1,
+    'por cuenta propia': 1,
+    'independiente': 1,
+    'empleado': 0,
+    'asalariado': 0,
+    'en relacion de dependencia': 0,
+    'patron': 0,
+    'empleador': 0,
+}
+
+CODIGOS_VIVE_DEPTO = {
+    **CODIGOS_SI_NO,
+    'departamento': 1,
+    'depto': 1,
+    'casa': 0,
 }
 
 HORAS_MINIMAS = 1
@@ -218,26 +218,91 @@ AGLOMERADOS: tuple[Aglomerado, ...] = (
 AGLOMERADO_POR_CODIGO = {aglomerado.codigo: aglomerado for aglomerado in AGLOMERADOS}
 CODIGOS_AGLOMERADO = {etiqueta: aglomerado.codigo for aglomerado in AGLOMERADOS for etiqueta in aglomerado.etiquetas}
 CLAVE_AGLOMERADO = 'AGLOMERADO'
-CLASES_DE_INGRESO = (1, 2, 3)
+
+NOMBRES_DE_AGLOMERADO_DEL_ENTRENAMIENTO = {
+    2: 'Gran La Plata',
+    3: 'Bahía Blanca-Cerri',
+    4: 'Gran Rosario',
+    5: 'Gran Santa Fe',
+    6: 'Gran Paraná',
+    7: 'Posadas',
+    8: 'Gran Resistencia',
+    9: 'Comodoro Rivadavia-Rada Tilly',
+    10: 'Gran Mendoza',
+    12: 'Corrientes',
+    13: 'Gran Córdoba',
+    14: 'Concordia',
+    15: 'Formosa',
+    17: 'Neuquén-Plottier',
+    18: 'Santiago del Estero-La Banda',
+    19: 'Jujuy-Palpalá',
+    20: 'Río Gallegos',
+    22: 'Gran Catamarca',
+    23: 'Gran Salta',
+    25: 'La Rioja',
+    26: 'Gran San Luis',
+    27: 'Gran San Juan',
+    29: 'Gran Tucumán-Tafí Viejo',
+    30: 'Santa Rosa-Toay',
+    31: 'Ushuaia-Río Grande',
+    32: 'CABA',
+    33: 'Partidos del GBA',
+    34: 'Mar del Plata',
+    36: 'Río Cuarto',
+    38: 'San Nicolás-Villa Constitución',
+    91: 'Rawson-Trelew',
+    93: 'Viedma-Carmen de Patagones',
+}
+
+SIN_COBERTURA = 1
+CON_COBERTURA = 2
+COBERTURA_DEL_ENTRENAMIENTO = {
+    'sin_cobertura': SIN_COBERTURA,
+    'obra_social': CON_COBERTURA,
+    'prepaga': CON_COBERTURA,
+}
+
+HASTA_SECUNDARIO_INCOMPLETO = 1
+SECUNDARIO_COMPLETO_O_UNIVERSITARIO_EN_CURSO = 2
+UNIVERSITARIO_COMPLETO = 3
+NIVEL_EDUCATIVO_DEL_ENTRENAMIENTO = {
+    7: HASTA_SECUNDARIO_INCOMPLETO,
+    1: HASTA_SECUNDARIO_INCOMPLETO,
+    2: HASTA_SECUNDARIO_INCOMPLETO,
+    3: HASTA_SECUNDARIO_INCOMPLETO,
+    4: SECUNDARIO_COMPLETO_O_UNIVERSITARIO_EN_CURSO,
+    5: SECUNDARIO_COMPLETO_O_UNIVERSITARIO_EN_CURSO,
+    6: UNIVERSITARIO_COMPLETO,
+}
+
+TRAMOS_DE_EDAD: tuple[tuple[int, int, int], ...] = ((18, 23, 1), (24, 29, 2), (30, 35, 3))
+EDAD_MINIMA = TRAMOS_DE_EDAD[0][0]
+EDAD_MAXIMA = TRAMOS_DE_EDAD[-1][1]
+TRAMO_POR_EDAD = {edad: tramo for desde, hasta, tramo in TRAMOS_DE_EDAD for edad in range(desde, hasta + 1)}
+
+CLASES_DE_INGRESO = (1, 2)
+CLASE_DE_INGRESO_ALTO = 2
 INGRESO_MINIMO = 0
-LIMITES_DE_INGRESO = (600_000, 1_200_000)
-EDAD_MINIMA = 18
-EDAD_MAXIMA = 99
-FRANJA_DE_EDAD_DEL_ENTRENAMIENTO = (18, 30)
+LIMITES_DE_INGRESO = (1_000_000,)
+SEGMENTOS = (1, 2, 3)
+LIMITES_DE_SEGMENTO = (0.5, 0.75)
+DECIMALES_DE_PROBABILIDAD = 4
 
 CAMPOS: tuple[Campo, ...] = (
+    Campo('sexo', TipoCampo.CODIGO, alias=('Sexo', '¿Cuál es tu sexo?'), opciones=CODIGOS_SEXO),
     Campo(
         'cobertura_salud',
         TipoCampo.CATEGORIA,
         alias=('Cobertura de salud', '¿Qué cobertura de salud tenés?'),
         opciones=CATEGORIAS_COBERTURA_SALUD,
+        recodificacion=COBERTURA_DEL_ENTRENAMIENTO,
     ),
-    Campo('edad', TipoCampo.ENTERO, alias=('Edad', '¿Cuántos años tenés?'), minimo=EDAD_MINIMA, maximo=EDAD_MAXIMA),
     Campo(
         'nivel_educativo',
         TipoCampo.CODIGO,
         alias=('Nivel educativo', '¿Cuál es tu máximo nivel educativo alcanzado?'),
         opciones=CODIGOS_NIVEL_EDUCATIVO,
+        recodificacion=NIVEL_EDUCATIVO_DEL_ENTRENAMIENTO,
     ),
     Campo(
         'formalidad_empleo',
@@ -245,22 +310,13 @@ CAMPOS: tuple[Campo, ...] = (
         alias=('Formalidad del empleo', '¿Tu empleo está registrado?', '¿Te hacen aportes jubilatorios?'),
         opciones=CODIGOS_FORMALIDAD_EMPLEO,
     ),
-    Campo('sexo', TipoCampo.CODIGO, alias=('Sexo', '¿Cuál es tu sexo?'), opciones=CODIGOS_SEXO),
     Campo(
-        'tamano_establecimiento',
-        TipoCampo.CODIGO,
-        alias=(
-            'Tamaño del establecimiento',
-            '¿Cuántas personas trabajan junto a usted en su ocupación principal?',
-            '¿Cuántas personas trabajan en tu lugar de trabajo?',
-        ),
-        opciones=CODIGOS_TAMANO_ESTABLECIMIENTO,
-    ),
-    Campo(
-        'horas_trabajo',
+        'horas_semana',
         TipoCampo.NUMERO,
         alias=(
+            'horas_trabajo',
             'Horas de trabajo',
+            'Horas por semana',
             '¿Cuántas horas trabajaste la semana pasada en tu ocupación principal?',
             '¿Cuántas horas por semana trabajás?',
         ),
@@ -268,22 +324,37 @@ CAMPOS: tuple[Campo, ...] = (
         maximo=HORAS_POR_SEMANA,
     ),
     Campo(
-        'calificacion_ocupacion',
+        'edad',
+        TipoCampo.ENTERO,
+        alias=('Edad', '¿Cuántos años tenés?'),
+        minimo=EDAD_MINIMA,
+        maximo=EDAD_MAXIMA,
+        recodificacion=TRAMO_POR_EDAD,
+    ),
+    Campo(
+        'cuenta_propia',
         TipoCampo.CODIGO,
-        alias=('Calificación de la ocupación', '¿Qué calificación tiene tu ocupación?'),
-        opciones=CODIGOS_CALIFICACION_OCUPACION,
+        alias=('Cuenta propia', '¿Trabajás por cuenta propia?', '¿Sos trabajador por cuenta propia?'),
+        opciones=CODIGOS_CUENTA_PROPIA,
+    ),
+    Campo(
+        'alquila',
+        TipoCampo.CODIGO,
+        alias=('inquilino', '¿Alquilás la vivienda donde vivís?', '¿Sos inquilino?'),
+        opciones=CODIGOS_SI_NO,
+    ),
+    Campo(
+        'vive_depto',
+        TipoCampo.CODIGO,
+        alias=('Vive en departamento', '¿Vivís en un departamento?', 'Tipo de vivienda'),
+        opciones=CODIGOS_VIVE_DEPTO,
     ),
     Campo(
         CLAVE_AGLOMERADO,
         TipoCampo.CODIGO,
         alias=('Región', 'Ciudad', '¿En qué ciudad vivís?', '¿En qué región vivís?'),
         opciones=CODIGOS_AGLOMERADO,
-    ),
-    Campo(
-        'inquilino',
-        TipoCampo.CODIGO,
-        alias=('Inquilino', '¿Alquilás la vivienda donde vivís?', '¿Sos inquilino?'),
-        opciones=CODIGOS_INQUILINO,
+        recodificacion=NOMBRES_DE_AGLOMERADO_DEL_ENTRENAMIENTO,
     ),
 )
 

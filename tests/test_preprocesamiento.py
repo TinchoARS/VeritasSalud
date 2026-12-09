@@ -2,7 +2,13 @@ import math
 
 import pytest
 
-from my_actor.esquema import AGLOMERADOS, CODIGOS_AGLOMERADO, ESQUEMA
+from my_actor.esquema import (
+    AGLOMERADO_POR_CODIGO,
+    AGLOMERADOS,
+    CODIGOS_AGLOMERADO,
+    ESQUEMA,
+    NOMBRES_DE_AGLOMERADO_DEL_ENTRENAMIENTO,
+)
 from my_actor.normalizacion import normalizar_texto
 from my_actor.preprocesamiento import ErrorDeCampo, a_features, preprocesar_respuestas, unificar_claves
 from my_actor.salidas import describir_ubicacion
@@ -48,16 +54,16 @@ def test_a_features_respeta_el_orden_y_convierte_faltantes_en_nan(respuestas_val
 
 def test_el_esquema_real_genera_las_features_del_modelo_entrenado_en_su_orden() -> None:
     assert ESQUEMA.features == (
+        'sexo',
         'cobertura_salud',
-        'edad',
         'nivel_educativo',
         'formalidad_empleo',
-        'sexo',
-        'tamano_establecimiento',
-        'horas_trabajo',
-        'calificacion_ocupacion',
+        'horas_semana',
+        'edad',
+        'cuenta_propia',
+        'alquila',
+        'vive_depto',
         'AGLOMERADO',
-        'inquilino',
     )
 
 
@@ -65,16 +71,16 @@ def test_el_esquema_real_arma_la_fila_del_modelo_desde_el_formulario() -> None:
     procesada = preprocesar_respuestas(FORMULARIO_REAL_COMPLETO)
     assert procesada.es_valida
     assert a_features(procesada.valores) == {
-        'cobertura_salud': 'obra_social',
-        'edad': 27,
-        'nivel_educativo': 6,
-        'formalidad_empleo': 1,
         'sexo': 2,
-        'tamano_establecimiento': 2,
-        'horas_trabajo': 40.0,
-        'calificacion_ocupacion': 3,
-        'AGLOMERADO': 4,
-        'inquilino': 1,
+        'cobertura_salud': 2,
+        'nivel_educativo': 3,
+        'formalidad_empleo': 1,
+        'horas_semana': 40.0,
+        'edad': 2,
+        'cuenta_propia': 0,
+        'alquila': 1,
+        'vive_depto': 1,
+        'AGLOMERADO': 'Gran Rosario',
     }
 
 
@@ -92,18 +98,16 @@ def test_el_esquema_real_arma_la_fila_del_modelo_desde_el_formulario() -> None:
         ({'Sexo': 'Varón'}, {'sexo': 1}),
         ({'¿Cuál es tu sexo?': 'MUJER'}, {'sexo': 2}),
         ({'sexo': '1'}, {'sexo': 1}),
-        ({'¿Cuántas personas trabajan junto a usted en su ocupación principal?': 'Hasta 5'}, {'tamano_establecimiento': 1}),
-        ({'Tamaño del establecimiento': 'de 6 a 40 personas'}, {'tamano_establecimiento': 2}),
-        ({'tamano_establecimiento': 'Más de 40'}, {'tamano_establecimiento': 3}),
-        ({'¿Cuántas horas trabajaste la semana pasada en tu ocupación principal?': '37,5'}, {'horas_trabajo': 37.5}),
-        ({'Horas de trabajo': '45'}, {'horas_trabajo': 45.0}),
-        ({'¿Qué calificación tiene tu ocupación?': 'Profesional'}, {'calificacion_ocupacion': 4}),
-        ({'calificacion_ocupacion': 'Técnico'}, {'calificacion_ocupacion': 3}),
-        ({'calificacion_ocupacion': 'Operario'}, {'calificacion_ocupacion': 2}),
-        ({'calificacion_ocupacion': 'No calificada'}, {'calificacion_ocupacion': 1}),
-        ({'¿Alquilás la vivienda donde vivís?': 'Sí'}, {'inquilino': 1}),
-        ({'Inquilino': 'No'}, {'inquilino': 0}),
-        ({'inquilino': '0'}, {'inquilino': 0}),
+        ({'¿Cuántas horas trabajaste la semana pasada en tu ocupación principal?': '37,5'}, {'horas_semana': 37.5}),
+        ({'horas_trabajo': '45'}, {'horas_semana': 45.0}),
+        ({'¿Trabajás por cuenta propia?': 'Sí'}, {'cuenta_propia': 1}),
+        ({'cuenta_propia': 'Empleado'}, {'cuenta_propia': 0}),
+        ({'cuenta_propia': '1'}, {'cuenta_propia': 1}),
+        ({'¿Alquilás la vivienda donde vivís?': 'Sí'}, {'alquila': 1}),
+        ({'inquilino': 'No'}, {'alquila': 0}),
+        ({'alquila': '0'}, {'alquila': 0}),
+        ({'¿Vivís en un departamento?': 'Sí'}, {'vive_depto': 1}),
+        ({'Tipo de vivienda': 'Casa'}, {'vive_depto': 0}),
     ],
 )
 def test_el_esquema_real_traduce_respuestas_a_codigos_eph(respuestas: dict[str, object], esperado: dict[str, object]) -> None:
@@ -111,18 +115,54 @@ def test_el_esquema_real_traduce_respuestas_a_codigos_eph(respuestas: dict[str, 
     assert {clave: valores[clave] for clave in esperado} == esperado
 
 
+@pytest.mark.parametrize(
+    ('respuestas', 'esperado'),
+    [
+        ({'Cobertura de salud': 'Sin cobertura'}, {'cobertura_salud': 1}),
+        ({'Cobertura de salud': 'Obra social'}, {'cobertura_salud': 2}),
+        ({'Cobertura de salud': 'Prepaga'}, {'cobertura_salud': 2}),
+        ({'Nivel educativo': 'Sin instrucción'}, {'nivel_educativo': 1}),
+        ({'Nivel educativo': 'Secundario incompleto'}, {'nivel_educativo': 1}),
+        ({'Nivel educativo': 'Secundario completo'}, {'nivel_educativo': 2}),
+        ({'Nivel educativo': 'Universitario incompleto'}, {'nivel_educativo': 2}),
+        ({'Nivel educativo': 'Universitario completo'}, {'nivel_educativo': 3}),
+        ({'Edad': '18'}, {'edad': 1}),
+        ({'Edad': '23'}, {'edad': 1}),
+        ({'Edad': '24'}, {'edad': 2}),
+        ({'Edad': '29'}, {'edad': 2}),
+        ({'Edad': '30'}, {'edad': 3}),
+        ({'Edad': '35'}, {'edad': 3}),
+        ({'Ciudad': 'Capital Federal'}, {'AGLOMERADO': 'CABA'}),
+        ({'Ciudad': 'Bahía Blanca'}, {'AGLOMERADO': 'Bahía Blanca-Cerri'}),
+        ({'Ciudad': '29'}, {'AGLOMERADO': 'Gran Tucumán-Tafí Viejo'}),
+    ],
+)
+def test_a_features_recodifica_como_el_notebook_de_features(
+    respuestas: dict[str, object], esperado: dict[str, object]
+) -> None:
+    features = a_features(preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, **respuestas}).valores)
+    assert {clave: features[clave] for clave in esperado} == esperado
+
+
+def test_los_campos_que_el_modelo_ya_no_usa_se_ignoran() -> None:
+    con_campos_viejos = {**FORMULARIO_REAL_COMPLETO, 'tamano_establecimiento': 'Gigante', 'calificacion_ocupacion': 'x'}
+    procesada = preprocesar_respuestas(con_campos_viejos)
+    assert procesada.es_valida
+    assert 'tamano_establecimiento' not in procesada.valores
+
+
 def test_el_esquema_real_junta_los_errores_de_todo_el_formulario() -> None:
     formulario = {
         **FORMULARIO_REAL_COMPLETO,
         'Cobertura de salud': 'Seguro privado',
         'Sexo': 'Otro',
-        '¿Qué calificación tiene tu ocupación?': 'Gerente',
+        '¿Trabajás por cuenta propia?': 'A veces',
     }
     errores = preprocesar_respuestas(formulario).errores
     assert errores == (
-        ErrorDeCampo('cobertura_salud', 'opción no reconocida'),
         ErrorDeCampo('sexo', 'opción no reconocida'),
-        ErrorDeCampo('calificacion_ocupacion', 'opción no reconocida'),
+        ErrorDeCampo('cobertura_salud', 'opción no reconocida'),
+        ErrorDeCampo('cuenta_propia', 'opción no reconocida'),
     )
 
 
@@ -133,20 +173,28 @@ def test_el_esquema_real_junta_los_errores_de_todo_el_formulario() -> None:
 def test_las_horas_no_pueden_superar_las_de_una_semana(horas: str, motivo: str) -> None:
     pregunta = '¿Cuántas horas trabajaste la semana pasada en tu ocupación principal?'
     errores = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, pregunta: horas}).errores
-    assert errores == (ErrorDeCampo('horas_trabajo', motivo),)
+    assert errores == (ErrorDeCampo('horas_semana', motivo),)
 
 
 @pytest.mark.parametrize('valor', ['Inquilino', '2', 'Tal vez'])
-def test_inquilino_solo_acepta_si_o_no(valor: str) -> None:
+def test_alquila_solo_acepta_si_o_no(valor: str) -> None:
     errores = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, '¿Alquilás la vivienda donde vivís?': valor}).errores
-    assert errores == (ErrorDeCampo('inquilino', 'opción no reconocida'),)
+    assert errores == (ErrorDeCampo('alquila', 'opción no reconocida'),)
 
 
-@pytest.mark.parametrize('valor', ['0', '9', '25'])
-def test_el_tamano_del_establecimiento_solo_acepta_los_tres_tramos(valor: str) -> None:
-    pregunta = '¿Cuántas personas trabajan junto a usted en su ocupación principal?'
-    errores = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, pregunta: valor}).errores
-    assert errores == (ErrorDeCampo('tamano_establecimiento', 'opción no reconocida'),)
+@pytest.mark.parametrize('valor', ['Pieza', '2', 'Tal vez'])
+def test_vive_depto_solo_acepta_si_no_casa_o_departamento(valor: str) -> None:
+    errores = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, '¿Vivís en un departamento?': valor}).errores
+    assert errores == (ErrorDeCampo('vive_depto', 'opción no reconocida'),)
+
+
+@pytest.mark.parametrize(
+    'campo_sin_responder', ['¿Trabajás por cuenta propia?', '¿Vivís en un departamento?', '¿Alquilás la vivienda donde vivís?']
+)
+def test_las_preguntas_nuevas_son_obligatorias(campo_sin_responder: str) -> None:
+    incompleto = {pregunta: valor for pregunta, valor in FORMULARIO_REAL_COMPLETO.items() if pregunta != campo_sin_responder}
+    errores = preprocesar_respuestas(incompleto).errores
+    assert [error.motivo for error in errores] == ['obligatorio sin respuesta']
 
 
 @pytest.mark.parametrize(
@@ -157,6 +205,7 @@ def test_el_tamano_del_establecimiento_solo_acepta_los_tres_tramos(valor: str) -
         ({'¿En qué ciudad vivís?': 'San Miguel de Tucumán'}, 29),
         ({'aglomerado': 'agl_04_gran_rosario'}, 4),
         ({'aglomerado': 'RIO GRANDE'}, 31),
+        ({'aglomerado': 'Comodoro Rivadavia-Rada Tilly'}, 9),
         ({'aglomerado': '93'}, 93),
         ({'aglomerado': 13}, 13),
     ],
@@ -179,18 +228,15 @@ def test_el_aglomerado_es_obligatorio_porque_lo_usa_el_modelo() -> None:
 
 @pytest.mark.parametrize(
     ('edad', 'motivo'),
-    [('17', 'menor que el mínimo permitido (18)'), ('100', 'mayor que el máximo permitido (99)')],
+    [('17', 'menor que el mínimo permitido (18)'), ('36', 'mayor que el máximo permitido (35)')],
 )
-def test_la_edad_va_de_18_a_99(edad: str, motivo: str) -> None:
+def test_la_edad_va_de_18_a_35(edad: str, motivo: str) -> None:
     errores = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, 'Edad': edad}).errores
     assert errores == (ErrorDeCampo('edad', motivo),)
 
 
-@pytest.mark.parametrize('edad', ['18', '31', '45', '70', '99'])
-def test_se_aceptan_edades_fuera_de_la_franja_del_entrenamiento(edad: str) -> None:
-    procesada = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, 'Edad': edad})
-    assert procesada.es_valida
-    assert procesada.valores['edad'] == int(edad)
+def test_cada_aglomerado_tiene_su_nombre_del_entrenamiento() -> None:
+    assert set(NOMBRES_DE_AGLOMERADO_DEL_ENTRENAMIENTO) == set(AGLOMERADO_POR_CODIGO)
 
 
 def test_las_etiquetas_de_aglomerado_no_se_pisan_al_normalizarlas() -> None:

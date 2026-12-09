@@ -24,10 +24,9 @@
                 "enum": [
                     1,
                     2,
-                    3,
                     null
                 ],
-                "description": "Clase de ingreso de la ocupación principal predicha (1 = menos de $600.000, 2 = $600.000 a $1.200.000, 3 = más de $1.200.000 por mes)"
+                "description": "Clase de ingreso total individual predicha (1 = menos de $1.000.000 por mes, 2 = $1.000.000 o más)"
             },
             "ingreso_desde": {
                 "type": [
@@ -36,8 +35,7 @@
                 ],
                 "enum": [
                     0,
-                    600000,
-                    1200000,
+                    1000000,
                     null
                 ],
                 "description": "Ingreso mensual mínimo de la clase predicha, en pesos"
@@ -48,11 +46,32 @@
                     "null"
                 ],
                 "enum": [
-                    600000,
-                    1200000,
+                    1000000,
                     null
                 ],
-                "description": "Ingreso mensual máximo de la clase predicha, en pesos (null en la clase 3, que no tiene techo)"
+                "description": "Ingreso mensual máximo de la clase predicha, en pesos (null en la clase 2, que no tiene techo)"
+            },
+            "probabilidad_clase_2": {
+                "type": [
+                    "number",
+                    "null"
+                ],
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Probabilidad (0 a 1, con 4 decimales) de que el ingreso sea de $1.000.000 o más"
+            },
+            "segmento": {
+                "type": [
+                    "integer",
+                    "null"
+                ],
+                "enum": [
+                    1,
+                    2,
+                    3,
+                    null
+                ],
+                "description": "Segmento según la probabilidad: 1 = 50 % o menos (clase 1), 2 = más de 50 % hasta 75 %, 3 = más de 75 %"
             },
             "aglomerado": {
                 "type": [
@@ -145,6 +164,8 @@
             "clase_ingreso",
             "ingreso_desde",
             "ingreso_hasta",
+            "probabilidad_clase_2",
+            "segmento",
             "aglomerado",
             "aglomerado_nombre",
             "region",
@@ -162,6 +183,8 @@
                     "clase_ingreso",
                     "ingreso_desde",
                     "ingreso_hasta",
+                    "probabilidad_clase_2",
+                    "segmento",
                     "aglomerado",
                     "aglomerado_nombre",
                     "region",
@@ -190,6 +213,14 @@
                     },
                     "ingreso_hasta": {
                         "label": "Ingreso hasta ($)",
+                        "format": "number"
+                    },
+                    "probabilidad_clase_2": {
+                        "label": "Probabilidad de $1.000.000 o más",
+                        "format": "number"
+                    },
+                    "segmento": {
+                        "label": "Segmento",
                         "format": "number"
                     },
                     "aglomerado": {

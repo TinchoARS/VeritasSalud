@@ -94,4 +94,12 @@ def validar_rango(valor: float, campo: Campo) -> None:
 
 
 def a_features(valores: Mapping[str, Valor], esquema: Esquema = ESQUEMA) -> dict[str, float | str]:
-    return {clave: math.nan if valores[clave] is None else valores[clave] for clave in esquema.features}
+    return {campo.clave: a_valor_del_modelo(valores[campo.clave], campo) for campo in esquema.campos}
+
+
+def a_valor_del_modelo(valor: Valor, campo: Campo) -> float | str:
+    if valor is None:
+        return math.nan
+    if campo.recodificacion:
+        return campo.recodificacion[valor]
+    return valor

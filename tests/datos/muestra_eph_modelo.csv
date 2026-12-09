@@ -1,0 +1,42 @@
+sexo,cobertura_salud,nivel_educativo,formalidad_empleo,horas_semana,edad,CAT_OCUP,tenencia_vivienda,tipo_vivienda,AGLOMERADO,modelo_sexo,modelo_cobertura_salud,modelo_nivel_educativo,modelo_formalidad_empleo,modelo_horas_semana,modelo_edad,modelo_cuenta_propia,modelo_alquila,modelo_vive_depto,modelo_AGLOMERADO
+2,sin_cobertura,4,2.0,40.0,25,3,1.0,1,La Rioja,2,1,2,2,40.0,2,0.0,0.0,0.0,La Rioja
+2,sin_cobertura,4,2.0,15.0,20,3,8.0,1,La Rioja,2,1,2,2,15.0,1,0.0,0.0,0.0,La Rioja
+1,sin_cobertura,4,2.0,40.0,30,3,1.0,1,La Rioja,1,1,2,2,40.0,3,0.0,0.0,0.0,La Rioja
+1,sin_cobertura,5,2.0,20.0,26,3,1.0,1,La Rioja,1,1,2,2,20.0,2,0.0,0.0,0.0,La Rioja
+1,obra_social,4,1.0,30.0,30,3,1.0,1,Gran Catamarca,1,2,2,1,30.0,3,0.0,0.0,0.0,Gran Catamarca
+2,obra_social,6,1.0,36.0,35,3,1.0,1,Neuquén-Plottier,2,2,3,1,36.0,3,0.0,0.0,0.0,Neuquén-Plottier
+2,obra_social,5,1.0,8.0,29,3,1.0,1,Partidos del GBA,2,2,2,1,8.0,2,0.0,0.0,0.0,Partidos del GBA
+1,sin_cobertura,2,2.0,48.0,32,3,1.0,1,Jujuy-Palpalá,1,1,1,2,48.0,3,0.0,0.0,0.0,Jujuy-Palpalá
+1,obra_social,3,1.0,60.0,32,3,6.0,2,Río Gallegos,1,2,1,1,60.0,3,0.0,0.0,1.0,Río Gallegos
+2,sin_cobertura,6,2.0,12.0,33,2,1.0,1,Gran San Luis,2,1,3,2,12.0,3,1.0,0.0,0.0,Gran San Luis
+1,obra_social,3,1.0,28.0,20,3,1.0,1,Gran Santa Fe,1,2,1,1,28.0,1,0.0,0.0,0.0,Gran Santa Fe
+1,sin_cobertura,6,2.0,44.0,34,3,3.0,3,Gran Catamarca,1,1,3,2,44.0,3,0.0,1.0,0.0,Gran Catamarca
+1,sin_cobertura,4,2.0,30.0,31,3,4.0,1,Gran Catamarca,1,1,2,2,30.0,3,0.0,0.0,0.0,Gran Catamarca
+1,sin_cobertura,3,2.0,24.0,25,3,1.0,1,Gran La Plata,1,1,1,2,24.0,2,0.0,0.0,0.0,Gran La Plata
+1,sin_cobertura,4,2.0,36.0,34,3,1.0,1,Viedma-Carmen de Patagones,1,1,2,2,36.0,3,0.0,0.0,0.0,Viedma-Carmen de Patagones
+1,sin_cobertura,4,2.0,30.0,22,2,1.0,1,Jujuy-Palpalá,1,1,2,2,30.0,1,1.0,0.0,0.0,Jujuy-Palpalá
+2,prepaga,6,1.0,47.0,31,2,1.0,1,Bahía Blanca-Cerri,2,2,3,1,47.0,3,1.0,0.0,0.0,Bahía Blanca-Cerri
+2,sin_cobertura,5,2.0,32.0,20,3,1.0,1,Gran Salta,2,1,2,2,32.0,1,0.0,0.0,0.0,Gran Salta
+2,sin_cobertura,3,2.0,12.0,24,3,6.0,1,Gran Mendoza,2,1,1,2,12.0,2,0.0,0.0,0.0,Gran Mendoza
+1,sin_cobertura,4,2.0,20.0,21,3,5.0,2,Gran San Juan,1,1,2,2,20.0,1,0.0,0.0,1.0,Gran San Juan
+1,sin_cobertura,3,2.0,42.0,30,2,1.0,1,Gran Resistencia,1,1,1,2,42.0,3,1.0,0.0,0.0,Gran Resistencia
+1,sin_cobertura,4,2.0,20.0,19,3,2.0,1,San Nicolás-Villa Constitución,1,1,2,2,20.0,1,0.0,0.0,0.0,San Nicolás-Villa Constitución
+2,obra_social,6,1.0,15.0,32,3,3.0,2,Ushuaia-Río Grande,2,2,3,1,15.0,3,0.0,1.0,1.0,Ushuaia-Río Grande
+2,sin_cobertura,5,2.0,5.0,23,3,3.0,2,Jujuy-Palpalá,2,1,2,2,5.0,1,0.0,1.0,1.0,Jujuy-Palpalá
+1,obra_social,6,1.0,48.0,34,1,3.0,1,Gran Córdoba,1,2,3,1,48.0,3,0.0,1.0,0.0,Gran Córdoba
+1,sin_cobertura,1,2.0,12.0,21,2,2.0,1,Gran Paraná,1,1,1,2,12.0,1,1.0,0.0,0.0,Gran Paraná
+1,sin_cobertura,4,2.0,30.0,21,2,1.0,1,Santiago del Estero-La Banda,1,1,2,2,30.0,1,1.0,0.0,0.0,Santiago del Estero-La Banda
+1,sin_cobertura,2,2.0,24.0,27,3,3.0,1,Gran Tucumán-Tafí Viejo,1,1,1,2,24.0,2,0.0,1.0,0.0,Gran Tucumán-Tafí Viejo
+1,sin_cobertura,5,2.0,20.0,29,3,1.0,1,Posadas,1,1,2,2,20.0,2,0.0,0.0,0.0,Posadas
+1,obra_social,4,1.0,20.0,23,2,1.0,1,Gran Rosario,1,2,2,1,20.0,1,1.0,0.0,0.0,Gran Rosario
+2,obra_social,4,2.0,28.0,27,2,6.0,1,Mar del Plata,2,2,2,2,28.0,2,1.0,0.0,0.0,Mar del Plata
+2,obra_social,4,2.0,25.0,35,3,7.0,1,Gran Paraná,2,2,2,2,25.0,3,0.0,0.0,0.0,Gran Paraná
+1,obra_social,4,1.0,12.0,18,3,1.0,1,Gran Paraná,1,2,2,1,12.0,1,0.0,0.0,0.0,Gran Paraná
+1,obra_social,5,1.0,40.0,24,3,3.0,1,Comodoro Rivadavia-Rada Tilly,1,2,2,1,40.0,2,0.0,1.0,0.0,Comodoro Rivadavia-Rada Tilly
+2,sin_cobertura,4,2.0,12.0,34,2,3.0,1,Formosa,2,1,2,2,12.0,3,1.0,1.0,0.0,Formosa
+2,sin_cobertura,4,2.0,60.0,25,3,3.0,1,Rawson-Trelew,2,1,2,2,60.0,2,0.0,1.0,0.0,Rawson-Trelew
+1,obra_social,3,1.0,60.0,22,3,1.0,1,Río Cuarto,1,2,1,1,60.0,1,0.0,0.0,0.0,Río Cuarto
+1,obra_social,7,1.0,35.0,28,3,3.0,2,Corrientes,1,2,1,1,35.0,2,0.0,1.0,1.0,Corrientes
+1,sin_cobertura,2,2.0,30.0,33,2,1.0,6,Concordia,1,1,1,2,30.0,3,1.0,0.0,0.0,Concordia
+1,sin_cobertura,3,2.0,35.0,25,3,6.0,5,Santa Rosa-Toay,1,1,1,2,35.0,2,0.0,0.0,0.0,Santa Rosa-Toay
+2,sin_cobertura,4,2.0,20.0,30,3,3.0,4,CABA,2,1,2,2,20.0,3,0.0,1.0,0.0,CABA

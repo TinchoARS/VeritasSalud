@@ -1,19 +1,24 @@
 # ObraSocialApp: clase de ingreso a partir de un formulario
 
-Actor de Apify que estima la **clase de ingreso** de una persona que trabaja a partir de las **10 respuestas de un formulario**. Usa un modelo de machine learning entrenado con la [Encuesta Permanente de Hogares (EPH) del INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos), sobre personas ocupadas de 18 a 30 años. La web **Veritas Salud** usa esa clase como perfil de gasto para mostrarle a cada persona los planes de salud de su ciudad, su edad y su rango de precios.
+Actor de Apify que estima la **clase de ingreso** de una persona joven que trabaja a partir de las **10 respuestas de un formulario**. Usa un modelo de machine learning entrenado con la [Encuesta Permanente de Hogares (EPH) del INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos), sobre personas ocupadas de 18 a 35 años. La web **Veritas Salud** usa ese resultado como perfil de gasto para mostrarle a cada persona los planes de salud de su ciudad, su edad y su rango de precios.
 
 * **Actor:** [`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp)
 * **Repositorio del Actor y del modelo:** [`TinchoARS/VeritasSalud`](https://github.com/TinchoARS/VeritasSalud)
 * **Web Veritas Salud:** [veritas-salud.vercel.app](https://veritas-salud.vercel.app), con su código en [`TinchoARS/VeritasSalud-Web`](https://github.com/TinchoARS/VeritasSalud-Web)
 * **Escenario de Make (público):** [Veritas Salud - Web → Apify → respuesta](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta)
 
-|Clase|Ingreso mensual de la ocupación principal|
+|Clase|Ingreso total individual por mes|
 |-|-|
-|1|menos de $600.000|
-|2|de $600.000 a $1.200.000|
-|3|más de $1.200.000|
+|1|menos de $1.000.000|
+|2|$1.000.000 o más|
 
-Para cada respuesta devuelve la clase con su tramo en pesos, la **ciudad** (aglomerado EPH) y la **región**. El Actor **no hace scraping ni descarga nada** y **no guarda las respuestas**: recibe el JSON desde Make, lo prepara y ejecuta el modelo.
+Para cada respuesta devuelve la clase con su tramo en pesos, la **probabilidad** de ganar $1.000.000 o más, un **segmento** de 1 a 3 según esa probabilidad, la **ciudad** (aglomerado EPH) y la **región**.
+
+|Segmento|Probabilidad de ganar $1.000.000 o más|
+|-|-|
+|1|50 % o menos (es la clase 1)|
+|2|más de 50 % y hasta 75 %|
+|3|más de 75 %| El Actor **no hace scraping ni descarga nada** y **no guarda las respuestas**: recibe el JSON desde Make, lo prepara y ejecuta el modelo.
 
 ---
 
@@ -64,7 +69,7 @@ VeritasSalud/
 │   └── errores.py           # excepciones propias
 ├── modelos/
 │   └── modelo.pkl           # modelo entrenado (el Actor solo hace inferencia)
-├── tests/                   # 162 tests con pytest (los que usan modelo, usan el real)
+├── tests/                   # 168 tests con pytest (los que usan modelo, usan el real)
 ├── docs/
 │   ├── make-workflow.png    # captura del escenario de Make
 │   └── metrica-negocio.jpeg # métrica de negocio por Tier
@@ -120,7 +125,7 @@ Por API, el endpoint sincrónico ejecuta el Actor y devuelve directamente los re
 curl -X POST "https://api.apify.com/v2/acts/tinchoars~obrasocialapp/run-sync-get-dataset-items" \
   -H "Authorization: Bearer $APIFY_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"formularios": [{"id_respuesta": "fila-2", "respuestas": {"cobertura_salud": "Obra social", "edad": 27, "nivel_educativo": "Universitario completo", "formalidad_empleo": "Sí", "sexo": "Mujer", "tamano_establecimiento": "De 6 a 40", "horas_trabajo": 40, "calificacion_ocupacion": "Técnica", "aglomerado": "Gran Rosario", "inquilino": "Sí"}}]}'
+  -d '{"formularios": [{"id_respuesta": "fila-2", "respuestas": {"sexo": "Mujer", "cobertura_salud": "Obra social", "nivel_educativo": "Universitario completo", "formalidad_empleo": "Sí", "horas_semana": 40, "edad": 27, "cuenta_propia": "No", "alquila": "Sí", "vive_depto": "Sí", "aglomerado": "Gran Rosario"}}]}'
 ```
 
 ---
@@ -134,42 +139,38 @@ curl -X POST "https://api.apify.com/v2/acts/tinchoars~obrasocialapp/run-sync-get
 |`preprocesamiento.unificar_claves()`|Respuestas con el texto de cada pregunta|Respuestas con la clave interna|Reconoce cada pregunta sin importar mayúsculas, acentos ni signos. Ignora las columnas que no son del modelo (mail, nombre, fecha)|
 |`preprocesamiento.preprocesar_respuestas()`|Respuestas de un formulario|`RespuestaProcesada` (valores + errores)|Convierte cada respuesta según su tipo (número, entero, código EPH o categoría), valida obligatorios y rangos, y junta todos los errores del formulario|
 |`normalizacion.convertir_numero()`, `convertir_codigo()`, `convertir_categoria()`|Texto o número|Número, código EPH o categoría|Conversores puros: números en formato argentino (`$ 1.234,56`), etiquetas → código EPH, opciones → el texto que vio el modelo|
-|`preprocesamiento.a_features()`|Valores validados|Fila con las 10 features en el orden del modelo|Arma la fila que espera el pipeline|
-|`modelo.cargar_modelo()`|`modelos/modelo.pkl`|`ModeloCargado` (pipeline, cortes, features, versión)|Lee el pickle con un `Unpickler` restringido (solo clases de scikit-learn, numpy y scipy). Valida que sea un paquete con `modelo`, `features` y `cortes`, que el modelo tenga `predict()`, que los cortes sean crecientes y que las features coincidan con el formulario|
-|`modelo.predecir()`|Filas de features|Clases 1, 2 o 3|Predice el ingreso (en escala logarítmica) y lo convierte en clase con los cortes: `np.digitize(prediccion, cortes) + 1`|
-|`salidas.armar_resultado()`, `armar_rechazo()`|Clase o errores, y ciudad|Ítem del dataset|Agrega el tramo en pesos, la ciudad y la región. No copia ninguna respuesta de la persona|
+|`preprocesamiento.a_features()`|Valores validados|Fila con las 10 features en el orden del modelo|Recodifica igual que el notebook de features del entrenamiento: cobertura a 1 (sin) o 2 (con), nivel educativo de 7 niveles a 3 grupos, edad a tramos (18–23, 24–29, 30–35) y ciudad al nombre que vio el modelo|
+|`modelo.cargar_modelo()`|`modelos/modelo.pkl`|`ModeloCargado` (pipeline, features, versión)|Lee el pickle con un `Unpickler` restringido (solo clases de scikit-learn, numpy y scipy). Valida que sea un clasificador con `predict_proba()`, que prediga las clases 1 y 2, que sus features coincidan con el formulario y que conozca las 32 ciudades que puede mandar el preprocesamiento|
+|`modelo.predecir()`|Filas de features|Clase, probabilidad y segmento|Predice la clase con el pipeline y calcula la probabilidad de la clase 2; el segmento sale de esa probabilidad (cortes en 0,5 y 0,75)|
+|`salidas.armar_resultado()`, `armar_rechazo()`|Predicción o errores, y ciudad|Ítem del dataset|Agrega el tramo en pesos, la ciudad y la región. No copia ninguna respuesta de la persona|
 |`salidas.resumir()`|Resultados de la ejecución|`{total, validos, invalidos, version_modelo}`|Resumen que se guarda en `RESUMEN`|
 |`procesamiento.procesar()`|Input + modelo|Lista de resultados|Orquesta todo lo anterior, en el mismo orden del input|
 
 Dentro del pickle, el pipeline de scikit-learn completa el preprocesamiento antes del modelo:
 
-* `OrdinalEncoder` sobre la cobertura de salud (sin cobertura < obra social < prepaga);
-* `TargetEncoder(smooth=20)` sobre la ciudad (aglomerado);
-* el resto de las features pasa sin cambios.
+* `SimpleImputer(strategy="median")` sobre las 9 features numéricas;
+* `SimpleImputer(strategy="most_frequent")` + `OrdinalEncoder` sobre la ciudad (aglomerado). Una ciudad que el encoder no conoce se codificaría como -1 sin avisar, por eso el Actor verifica al cargar el modelo que conozca las 32.
+
+Como el Actor exige todas las respuestas, los imputadores nunca completan nada.
 
 ### 💡 Modelo seleccionado
 
-* **Modelo:** `GradientBoostingRegressor` de scikit-learn 1.6.1 (`learning_rate=0.05`, `max_depth=2`, `n_estimators=200`).
-  * Predice log(1 + ingreso de la ocupación principal) y la clase sale de comparar esa predicción con dos cortes: **$582.267** y **$1.200.000**.
-  * El primer corte está un poco por debajo de $600.000 porque así el modelo distingue mejor la clase 2. El resultado informa igual los tramos nominales de la tabla de arriba.
+* **Modelo:** `GradientBoostingClassifier` de scikit-learn 1.6.1 (`learning_rate=0.05`, `max_depth=2`, `n_estimators=200`).
+  * Predice si el ingreso total individual de la persona (P47T de la EPH) es menor a $1.000.000 (clase 1) o de $1.000.000 o más (clase 2).
 * **¿Por qué?:**
-  * Se compararon 5 modelos con la misma partición. La búsqueda de hiperparámetros se hizo con validación cruzada de 5 grupos por hogar, optimizando mitad F1 macro y mitad F1 de la clase 3.
-  * La clase 3 tiene pocos casos (12 %), por eso se sobremuestreó ×3 en el entrenamiento.
-  * Se eligió el de **mayor accuracy en test**, que además tuvo el mayor F1 macro.
+  * Se compararon 5 modelos con la misma partición: 80 % para entrenar y 20 % para test, separados por hogar.
+  * La búsqueda de hiperparámetros se hizo con validación cruzada de 5 grupos por hogar, optimizando F1 macro.
+  * Se eligió el de **mayor F1 macro en validación cruzada**, que además tuvo la mayor accuracy y el mayor F1 macro en test.
 
-|Modelo|Score CV|Accuracy test|F1 macro test|Recall clase 3 test|
-|-|-|-|-|-|
-|**Gradient Boosting (ensamble)**|0,575|**0,689**|**0,669**|0,651|
-|Ridge (clásico)|0,577|0,674|0,652|0,602|
-|Random Forest (ensamble)|0,555|0,672|0,654|0,675|
-|KNN (clásico)|0,556|0,669|0,646|0,663|
-|MLP (red neuronal)|0,540|0,667|0,633|0,518|
+|Modelo|F1 macro CV|Accuracy test|F1 macro test|
+|-|-|-|-|
+|**Gradient Boosting (ensamble)**|**0,777**|**0,795**|**0,781**|
+|Random Forest (ensamble)|0,772|0,781|0,773|
+|Regresión logística (clásico)|0,769|0,784|0,778|
+|MLP (red neuronal)|0,767|0,791|0,777|
+|KNN (clásico)|0,760|0,785|0,775|
 
-* **Alternativas descartadas:**
-  * Ridge, porque en validación cruzada quedó apenas arriba (0,577 contra 0,575), pero en test rindió menos.
-  * Random Forest y KNN, que detectan algo mejor la clase 3 pero con menor accuracy y F1 macro.
-  * La red neuronal, por el F1 macro y el recall de la clase 3 más bajos.
-* **Qué pesa más en la predicción:** las horas trabajadas (0,34), si el empleo está registrado (0,30), la cobertura de salud (0,14) y la ciudad (0,09).
+* **Qué pesa más en la predicción:** si el empleo está registrado (52 %), las horas trabajadas (12 %), la cobertura de salud (11 %) y la ciudad (9 %). Si trabaja por cuenta propia casi no pesa (0,3 %).
 
 ---
 
@@ -182,9 +183,11 @@ Dentro del pickle, el pipeline de scikit-learn completa el preprocesamiento ante
 |`formularios[].respuestas`|`input`|`object` o `string` JSON|Pregunta → respuesta, con las [10 preguntas del formulario](#las-10-preguntas-del-formulario)|
 |`id_respuesta`|`output`|`string`|El mismo identificador del input|
 |`estado`|`output`|`string`|`ok` si se pudo predecir, `invalido` si alguna respuesta no sirve|
-|`clase_ingreso`|`output`|`integer` o `null`|1, 2 o 3 (`null` si es inválido)|
-|`ingreso_desde`|`output`|`integer` o `null`|Piso del tramo en pesos: 0, 600.000 o 1.200.000|
-|`ingreso_hasta`|`output`|`integer` o `null`|Techo del tramo en pesos (`null` en la clase 3, que no tiene techo)|
+|`clase_ingreso`|`output`|`integer` o `null`|1 o 2 (`null` si es inválido)|
+|`ingreso_desde`|`output`|`integer` o `null`|Piso del tramo en pesos: 0 o 1.000.000|
+|`ingreso_hasta`|`output`|`integer` o `null`|Techo del tramo en pesos: 1.000.000 en la clase 1, `null` en la clase 2, que no tiene techo|
+|`probabilidad_clase_2`|`output`|`number` o `null`|Probabilidad de ganar $1.000.000 o más, de 0 a 1 con 4 decimales|
+|`segmento`|`output`|`integer` o `null`|1, 2 o 3 según esa probabilidad (ver la tabla del principio)|
 |`aglomerado`|`output`|`integer` o `null`|Código EPH de la ciudad|
 |`aglomerado_nombre`|`output`|`string` o `null`|Nombre de la ciudad|
 |`region`|`output`|`string` o `null`|Región EPH: GBA, Pampeana, NOA, NEA, Cuyo o Patagonia|
@@ -203,16 +206,16 @@ Hay [ejemplos completos de input y output](#ejemplos-de-input-y-output) en los a
   ![Métrica de negocio por Tier: Top 10 PPP, PPP ponderado y precio por punto](docs/metrica-negocio.jpeg)
 
 * **Métrica de modelo:**
-  * Accuracy **0,689** y F1 macro **0,669**.
-  * Conjunto de evaluación: 607 personas ocupadas de 18 a 30 años de la EPH. Es el 20 % del total, separado por hogar y estratificado por clase, y no se usó para entrenar.
+  * Accuracy **0,795** y F1 macro **0,781**.
+  * Conjunto de evaluación: 1064 personas ocupadas de 18 a 35 años de la EPH. Es el 20 % del total (5259), separado por hogar, y no se usó para entrenar.
 
 |Clase|Precisión|Recall|F1|Casos en test|
 |-|-|-|-|-|
-|1 (menos de $600.000)|0,75|0,78|0,76|246|
-|2 ($600.000 a $1.200.000)|0,68|0,62|0,65|278|
-|3 (más de $1.200.000)|0,55|0,65|0,59|83|
+|1 (menos de $1.000.000)|0,83|0,85|0,84|659|
+|2 ($1.000.000 o más)|0,74|0,71|0,73|405|
 
-* **Consistencia con el entrenamiento:** se tomaron 1146 filas limpias de la EPH y se cargaron como formularios. El Actor dio la misma clase que el pickle aplicado directamente sobre esas filas en el 100 % de los casos. `tests/test_modelo_real.py` lo verifica con una muestra de 18 filas.
+* **Segmentos en test:** 63,6 % quedó en el segmento 1, 21,7 % en el 2 y 14,7 % en el 3. De las personas con probabilidad de 75 % o más, el 87,2 % efectivamente gana $1.000.000 o más.
+* **Consistencia con el entrenamiento:** se tomaron las 4964 filas limpias de la EPH que tienen al menos 1 hora trabajada y se cargaron como formularios. El Actor armó exactamente las mismas features que el notebook de entrenamiento y dio la misma clase y la misma probabilidad que el pickle en el 100 % de los casos. `tests/test_modelo_real.py` lo verifica con una muestra de 41 filas que cubre todas las respuestas posibles y las 32 ciudades.
 
 ---
 
@@ -272,9 +275,9 @@ Para probar solo el modelo, sin la web, usá la consola o la API de Apify ([ver 
 4. **Deploy:** `apify login` y después `apify push`.
 5. **Make y web:** el [escenario es público](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta) y lleva un webhook, Apify y Google Sheets (este último solo para guardar los correos). La web se despliega en Vercel con la URL del webhook en la variable `MAKE_WEBHOOK_URL`; los pasos están en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#readme).
 6. **Notebooks y datos:** los notebooks de Google Colab (limpieza, análisis exploratorio y entrenamiento) están en [`colab/`](colab/). No entran en la imagen del Actor, que es solo inferencia. Los datos no están en el repositorio: los notebooks los leen desde `/content` de Colab (la EPH se descarga del [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos)). Para cambiar el modelo:
-   1. corré `colab/eph_modelo_nuevo.ipynb`, que guarda `modelo_nuevo.pkl`, y copialo sobre `modelos/modelo.pkl`;
-   2. ajustá `my_actor/esquema.py` hasta que `cargar_modelo()` no informe features faltantes o sobrantes;
-   3. actualizá `tests/test_modelo_real.py`.
+   1. corré el notebook del modelo, que guarda `modelo_entrenado.pkl`, y copialo sobre `modelos/modelo.pkl`;
+   2. ajustá `my_actor/esquema.py` hasta que `cargar_modelo()` no informe features faltantes o sobrantes ni valores desconocidos;
+   3. si cambió el notebook de features, rehacé `tests/datos/muestra_eph_modelo.csv` y corré los tests.
 
 ---
 
@@ -286,16 +289,18 @@ Todas son **obligatorias**. Las preguntas se reconocen por su texto o por la cla
 
 |#|Pregunta (o clave interna)|Respuestas aceptadas|
 |-|-|-|
-|1|Cobertura de salud (`cobertura_salud`)|Obra social (o PAMI), Prepaga (o Mutual), Sin cobertura (o Ninguna, No tengo)|
-|2|Edad (`edad`)|Número entero de 18 a 99. El modelo se entrenó con personas de 18 a 30 años: con más edad predice como si tuviera 30|
-|3|Nivel educativo (`nivel_educativo`)|Sin instrucción, Primario incompleto, Primario completo, Secundario incompleto, Secundario completo, Universitario incompleto, Universitario completo (terciario también vale), o el código EPH 1–7|
+|1|Sexo (`sexo`)|Varón / Mujer|
+|2|Cobertura de salud (`cobertura_salud`)|Obra social (o PAMI), Prepaga (o Mutual), Sin cobertura (o Ninguna, No tengo). El modelo solo distingue si tiene cobertura o no|
+|3|Nivel educativo (`nivel_educativo`)|Sin instrucción, Primario incompleto, Primario completo, Secundario incompleto, Secundario completo, Universitario incompleto, Universitario completo (terciario también vale), o el código EPH 1–7. El modelo los agrupa en 3: hasta secundario incompleto, secundario completo o universitario en curso, universitario completo|
 |4|¿Tu empleo está registrado? (`formalidad_empleo`)|Sí / No (también Registrado / No registrado, En blanco / En negro, Formal / Informal)|
-|5|Sexo (`sexo`)|Varón / Mujer|
-|6|¿Cuántas personas trabajan junto a usted en su ocupación principal? (`tamano_establecimiento`)|Hasta 5, De 6 a 40, Más de 40|
-|7|¿Cuántas horas trabajaste la semana pasada en tu ocupación principal? (`horas_trabajo`)|Número de 1 a 168 (se aceptan decimales con coma o punto)|
-|8|¿Qué calificación tiene tu ocupación? (`calificacion_ocupacion`)|Profesional, Técnica, Operativa, No calificada|
-|9|Ciudad (`aglomerado`)|Una de las [32 ciudades de la EPH](#ciudades-aceptadas), por nombre o código|
-|10|¿Alquilás la vivienda donde vivís? (`inquilino`)|Sí / No|
+|5|¿Cuántas horas trabajaste la semana pasada en tu ocupación principal? (`horas_semana`)|Número de 1 a 168 (se aceptan decimales con coma o punto)|
+|6|Edad (`edad`)|Número entero de 18 a 35. El modelo usa tramos: 18–23, 24–29 y 30–35|
+|7|¿Trabajás por cuenta propia? (`cuenta_propia`)|Sí / No (también Cuenta propia, Independiente / Empleado, Asalariado, Patrón)|
+|8|¿Alquilás la vivienda donde vivís? (`alquila`)|Sí / No|
+|9|¿Vivís en un departamento? (`vive_depto`)|Sí / No (también Departamento / Casa)|
+|10|Ciudad (`aglomerado`)|Una de las [32 ciudades de la EPH](#ciudades-aceptadas), por nombre o código|
+
+Por compatibilidad con versiones anteriores, también se aceptan las claves `horas_trabajo` (por `horas_semana`) e `inquilino` (por `alquila`). Las preguntas que el modelo ya no usa (`tamano_establecimiento`, `calificacion_ocupacion`) se ignoran.
 
 ### Ejemplos de input y output
 
@@ -307,16 +312,16 @@ Input:
     {
       "id_respuesta": "fila-2",
       "respuestas": {
+        "Sexo": "Mujer",
         "Cobertura de salud": "Obra social",
-        "Edad": "27",
         "Nivel educativo": "Universitario completo",
         "¿Tu empleo está registrado?": "Sí",
-        "Sexo": "Mujer",
-        "¿Cuántas personas trabajan junto a usted en su ocupación principal?": "De 6 a 40",
         "¿Cuántas horas trabajaste la semana pasada en tu ocupación principal?": "40",
-        "¿Qué calificación tiene tu ocupación?": "Técnica",
-        "Ciudad": "Gran Rosario",
-        "¿Alquilás la vivienda donde vivís?": "Sí"
+        "Edad": "27",
+        "¿Trabajás por cuenta propia?": "No",
+        "¿Alquilás la vivienda donde vivís?": "Sí",
+        "¿Vivís en un departamento?": "Sí",
+        "Ciudad": "Gran Rosario"
       }
     }
   ]
@@ -330,14 +335,16 @@ Output: cada formulario genera un ítem en el dataset, en el mismo orden en que 
   {
     "id_respuesta": "fila-2",
     "estado": "ok",
-    "clase_ingreso": 3,
-    "ingreso_desde": 1200000,
+    "clase_ingreso": 2,
+    "ingreso_desde": 1000000,
     "ingreso_hasta": null,
+    "probabilidad_clase_2": 0.8016,
+    "segmento": 3,
     "aglomerado": 4,
     "aglomerado_nombre": "Gran Rosario",
     "region": "Pampeana",
     "errores": [],
-    "version_modelo": "db5a69e676b8"
+    "version_modelo": "f5a2cc31d32e"
   },
   {
     "id_respuesta": "fila-5",
@@ -345,15 +352,17 @@ Output: cada formulario genera un ítem en el dataset, en el mismo orden en que 
     "clase_ingreso": null,
     "ingreso_desde": null,
     "ingreso_hasta": null,
+    "probabilidad_clase_2": null,
+    "segmento": null,
     "aglomerado": 4,
     "aglomerado_nombre": "Gran Rosario",
     "region": "Pampeana",
     "errores": [
       { "campo": "cobertura_salud", "motivo": "opción no reconocida" },
       { "campo": "sexo", "motivo": "obligatorio sin respuesta" },
-      { "campo": "horas_trabajo", "motivo": "mayor que el máximo permitido (168)" }
+      { "campo": "horas_semana", "motivo": "mayor que el máximo permitido (168)" }
     ],
-    "version_modelo": "db5a69e676b8"
+    "version_modelo": "f5a2cc31d32e"
   }
 ]
 ```
@@ -369,15 +378,15 @@ Los motivos de error posibles son estos:
 
 ### Limitaciones
 
-* Se entrenó con **personas de 18 a 30 años que trabajan**. Acepta edades de 18 a 99, pero después de los 30 el modelo no distingue edades: predice como si la persona tuviera 30, así que para mayores de 30 la estimación es menos confiable.
-* Estima el ingreso de la **ocupación principal** de la persona, no el del hogar.
+* El producto está orientado a un público joven: se entrenó con **personas de 18 a 35 años que trabajan** y solo acepta esas edades.
+* Estima el **ingreso total individual** de la persona (trabajo y otros ingresos), no el del hogar.
 * Los montos en pesos corresponden al **período de la encuesta** y no se ajustan por inflación.
-* La pregunta de **cuántas personas trabajan junto a usted** no cambia el resultado: el modelo la requiere, pero no le da peso.
-* Es una estimación estadística: en aproximadamente 3 de cada 10 casos la clase no coincide con la real.
+* La pregunta de si **trabaja por cuenta propia** casi no cambia el resultado: el modelo la requiere, pero le da muy poco peso.
+* Es una estimación estadística: en aproximadamente 2 de cada 10 casos la clase no coincide con la real.
 
 ### Privacidad y datos personales
 
-* El Actor **no guarda las respuestas** del formulario. El dataset lleva solo el identificador, la clase, el tramo, la ciudad y la región.
+* El Actor **no guarda las respuestas** del formulario. El dataset lleva solo el identificador, la clase, el tramo, la probabilidad, el segmento, la ciudad y la región.
 * Los errores informan el **nombre del campo** y el motivo, nunca el valor que cargó la persona.
 * Los logs no muestran respuestas.
 * No uses como `id_respuesta` datos que identifiquen a la persona (mail, DNI, nombre).
@@ -396,7 +405,7 @@ La web [Veritas Salud](https://veritas-salud.vercel.app) reemplazó a la app de 
 **¿Por qué un formulario salió `invalido`?**
 Mirá `errores`: dice qué pregunta falta o qué respuesta no se reconoce. Los casos más comunes son:
 
-* un número fuera de rango (edad de 18 a 99, horas de 1 a 168);
+* un número fuera de rango (edad de 18 a 35, horas de 1 a 168);
 * una opción escrita distinto (por ejemplo «Seguro privado» en cobertura);
 * una ciudad que no está en la EPH.
 
@@ -412,8 +421,8 @@ Solo falla si el input no tiene la forma esperada:
 
 El mensaje de estado de la ejecución dice cuál es el problema.
 
-**¿Puedo usarlo para personas mayores de 30 o que no trabajan?**
-Acepta edades de 18 a 99, pero el modelo se entrenó solo con jóvenes de 18 a 30 años con empleo. A una persona de más de 30 la evalúa como si tuviera 30. Para quien no trabaja la estimación no tiene sentido, porque el modelo estima el ingreso de la ocupación principal.
+**¿Puedo usarlo para personas mayores de 35 o que no trabajan?**
+No. El producto está pensado para jóvenes y el modelo se entrenó solo con personas de 18 a 35 años con empleo: una edad fuera de ese rango sale como `invalido`. Para quien no trabaja la estimación no tiene sentido, porque las preguntas son sobre su trabajo.
 
 **¿Dónde reporto un problema?**
 En la pestaña **Issues** de este Actor en Apify o en los issues del repositorio de GitHub.

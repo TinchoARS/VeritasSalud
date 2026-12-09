@@ -1,17 +1,26 @@
 import hashlib
 import io
 import pickle
+from bisect import bisect_left
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
 from sklearn._loss import _loss as perdidas_compiladas_de_sklearn
 
 from my_actor.errores import ModeloInvalido
-from my_actor.esquema import CLASES_DE_INGRESO, ESQUEMA
+from my_actor.esquema import (
+    CLASE_DE_INGRESO_ALTO,
+    CLASES_DE_INGRESO,
+    DECIMALES_DE_PROBABILIDAD,
+    ESQUEMA,
+    LIMITES_DE_SEGMENTO,
+    SEGMENTOS,
+    Campo,
+    Esquema,
+)
 
 MODELO_PATH = Path(__file__).resolve().parent.parent / 'modelos' / 'modelo.pkl'
 CARACTERES_HASH_VERSION = 12
@@ -19,16 +28,20 @@ MODULOS_PERMITIDOS = ('sklearn.', 'numpy', 'scipy.', 'collections', 'copyreg')
 BUILTINS_PERMITIDOS = frozenset({'slice', 'set', 'frozenset', 'complex', 'bytearray'})
 MODULO_COMPILADO_DE_PERDIDAS = '_loss'
 PREFIJO_DE_PERDIDAS_COMPILADAS = 'Cy'
-CANTIDAD_DE_CORTES = len(CLASES_DE_INGRESO) - 1
-CLAVES_DEL_PAQUETE = ('modelo', 'features', 'cortes')
 
 
 @dataclass(frozen=True)
 class ModeloCargado:
     estimador: Any
     features: tuple[str, ...]
-    cortes: tuple[float, ...]
     version: str
+
+
+@dataclass(frozen=True)
+class Prediccion:
+    clase_ingreso: int
+    probabilidad_clase_2: float
+    segmento: int
 
 
 class LectorDeModelo(pickle.Unpickler):
@@ -42,17 +55,14 @@ class LectorDeModelo(pickle.Unpickler):
         raise pickle.UnpicklingError(f'{modulo}.{nombre} no está permitido en el pickle del modelo')
 
 
-def cargar_modelo(ruta: Path = MODELO_PATH, features_esperadas: Sequence[str] = ESQUEMA.features) -> ModeloCargado:
+def cargar_modelo(ruta: Path = MODELO_PATH, esquema: Esquema = ESQUEMA) -> ModeloCargado:
     if not ruta.is_file():
         raise ModeloInvalido(f'No se encontró el modelo en modelos/{ruta.name}')
     contenido = ruta.read_bytes()
-    paquete = validar_paquete(leer_pickle(contenido))
-    return ModeloCargado(
-        estimador=validar_estimador(paquete['modelo']),
-        features=validar_features(paquete['features'], features_esperadas),
-        cortes=validar_cortes(paquete['cortes']),
-        version=str(paquete.get('version') or calcular_hash(contenido)),
-    )
+    estimador = validar_clasificador(leer_pickle(contenido))
+    features = validar_features(estimador.feature_names_in_, esquema.features)
+    validar_categorias(buscar_categorias(estimador), esquema)
+    return ModeloCargado(estimador=estimador, features=features, version=calcular_hash(contenido))
 
 
 def leer_pickle(contenido: bytes) -> object:
@@ -62,29 +72,15 @@ def leer_pickle(contenido: bytes) -> object:
         raise ModeloInvalido(f'No se pudo leer el pickle: {type(error).__name__}: {error}') from error
 
 
-def validar_paquete(contenido: object) -> Mapping[str, Any]:
-    if not isinstance(contenido, Mapping):
-        raise ModeloInvalido(f'El pickle debe ser un paquete con las claves {list(CLAVES_DEL_PAQUETE)}')
-    faltantes = [clave for clave in CLAVES_DEL_PAQUETE if clave not in contenido]
-    if faltantes:
-        raise ModeloInvalido(f'Al paquete del modelo le faltan las claves {faltantes}')
-    return contenido
-
-
-def validar_estimador(estimador: Any) -> Any:
-    if not callable(getattr(estimador, 'predict', None)):
-        raise ModeloInvalido('El paquete no contiene un estimador con predict()')
+def validar_clasificador(estimador: Any) -> Any:
+    if not callable(getattr(estimador, 'predict_proba', None)):
+        raise ModeloInvalido('El pickle no contiene un clasificador con predict_proba()')
+    if getattr(estimador, 'feature_names_in_', None) is None:
+        raise ModeloInvalido('El modelo no guarda los nombres de sus features: hay que entrenarlo con un DataFrame')
+    clases = [int(clase) for clase in getattr(estimador, 'classes_', [])]
+    if clases != list(CLASES_DE_INGRESO):
+        raise ModeloInvalido(f'El modelo debe predecir las clases {list(CLASES_DE_INGRESO)} y predice {clases}')
     return estimador
-
-
-def validar_cortes(cortes: object) -> tuple[float, ...]:
-    try:
-        valores = tuple(float(corte) for corte in cortes)
-    except (TypeError, ValueError) as error:
-        raise ModeloInvalido('Los cortes del modelo deben ser números') from error
-    if len(valores) != CANTIDAD_DE_CORTES or list(valores) != sorted(set(valores)):
-        raise ModeloInvalido(f'El modelo debe traer {CANTIDAD_DE_CORTES} cortes crecientes')
-    return valores
 
 
 def validar_features(features_declaradas: Sequence[str], features_esperadas: Sequence[str]) -> tuple[str, ...]:
@@ -99,14 +95,52 @@ def validar_features(features_declaradas: Sequence[str], features_esperadas: Seq
     return declaradas
 
 
+def buscar_categorias(objeto: Any, columnas: tuple[str, ...] = ()) -> dict[str, frozenset[object]]:
+    if hasattr(objeto, 'transformers_'):
+        partes = [buscar_categorias(transformador, tuple(cols)) for _, transformador, cols in objeto.transformers_]
+    elif hasattr(objeto, 'steps'):
+        partes = [buscar_categorias(paso, columnas) for _, paso in objeto.steps]
+    elif hasattr(objeto, 'categories_'):
+        return {columna: frozenset(categorias) for columna, categorias in zip(columnas, objeto.categories_)}
+    else:
+        return {}
+    return {columna: categorias for parte in partes for columna, categorias in parte.items()}
+
+
+def validar_categorias(categorias: Mapping[str, frozenset[object]], esquema: Esquema) -> None:
+    desconocidos = {
+        campo.clave: sorted(map(str, valores_para_el_modelo(campo) - categorias[campo.clave]))
+        for campo in esquema.campos
+        if campo.clave in categorias
+    }
+    con_errores = {clave: valores for clave, valores in desconocidos.items() if valores}
+    if con_errores:
+        raise ModeloInvalido(f'El modelo no conoce estos valores que genera el preprocesamiento: {con_errores}')
+
+
+def valores_para_el_modelo(campo: Campo) -> set[object]:
+    return set((campo.recodificacion or campo.opciones).values())
+
+
 def calcular_hash(contenido: bytes) -> str:
     return hashlib.sha256(contenido).hexdigest()[:CARACTERES_HASH_VERSION]
 
 
-def predecir(modelo: ModeloCargado, filas: Sequence[Mapping[str, object]]) -> list[int]:
+def predecir(modelo: ModeloCargado, filas: Sequence[Mapping[str, object]]) -> list[Prediccion]:
     tabla = pd.DataFrame(list(filas), columns=list(modelo.features))
-    return clasificar_por_cortes(modelo.estimador.predict(tabla), modelo.cortes)
+    posicion_clase_alta = list(modelo.estimador.classes_).index(CLASE_DE_INGRESO_ALTO)
+    probabilidades = modelo.estimador.predict_proba(tabla)[:, posicion_clase_alta]
+    clases = modelo.estimador.predict(tabla)
+    return [armar_prediccion(int(clase), float(probabilidad)) for clase, probabilidad in zip(clases, probabilidades)]
 
 
-def clasificar_por_cortes(prediccion: Sequence[float], cortes: Sequence[float]) -> list[int]:
-    return [CLASES_DE_INGRESO[posicion] for posicion in np.digitize(prediccion, cortes)]
+def armar_prediccion(clase_ingreso: int, probabilidad_clase_2: float) -> Prediccion:
+    return Prediccion(
+        clase_ingreso=clase_ingreso,
+        probabilidad_clase_2=round(probabilidad_clase_2, DECIMALES_DE_PROBABILIDAD),
+        segmento=segmentar(probabilidad_clase_2),
+    )
+
+
+def segmentar(probabilidad_clase_2: float) -> int:
+    return SEGMENTOS[bisect_left(LIMITES_DE_SEGMENTO, probabilidad_clase_2)]

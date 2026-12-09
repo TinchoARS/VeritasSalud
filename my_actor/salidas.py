@@ -1,6 +1,7 @@
 from collections.abc import Mapping, Sequence
 
 from my_actor.esquema import AGLOMERADO_POR_CODIGO, CLASES_DE_INGRESO, INGRESO_MINIMO, LIMITES_DE_INGRESO
+from my_actor.modelo import Prediccion
 from my_actor.preprocesamiento import ErrorDeCampo
 
 ESTADO_OK = 'ok'
@@ -10,15 +11,17 @@ BORDES_DE_CLASE: tuple[int | None, ...] = (INGRESO_MINIMO, *LIMITES_DE_INGRESO, 
 
 
 def armar_resultado(
-    id_respuesta: str, clase_ingreso: int, ubicacion: Mapping[str, object], version_modelo: str
+    id_respuesta: str, prediccion: Prediccion, ubicacion: Mapping[str, object], version_modelo: str
 ) -> dict[str, object]:
-    ingreso_desde, ingreso_hasta = rango_de_ingreso(clase_ingreso)
+    ingreso_desde, ingreso_hasta = rango_de_ingreso(prediccion.clase_ingreso)
     return {
         'id_respuesta': id_respuesta,
         'estado': ESTADO_OK,
-        'clase_ingreso': clase_ingreso,
+        'clase_ingreso': prediccion.clase_ingreso,
         'ingreso_desde': ingreso_desde,
         'ingreso_hasta': ingreso_hasta,
+        'probabilidad_clase_2': prediccion.probabilidad_clase_2,
+        'segmento': prediccion.segmento,
         **ubicacion,
         'errores': [],
         'version_modelo': version_modelo,
@@ -34,6 +37,8 @@ def armar_rechazo(
         'clase_ingreso': None,
         'ingreso_desde': None,
         'ingreso_hasta': None,
+        'probabilidad_clase_2': None,
+        'segmento': None,
         **ubicacion,
         'errores': [{'campo': error.campo, 'motivo': error.motivo} for error in errores],
         'version_modelo': version_modelo,
