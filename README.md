@@ -74,11 +74,12 @@ VeritasSalud/
 │   ├── make-workflow.png    # captura del escenario de Make
 │   └── metrica-negocio.jpeg # métrica de negocio por Tier
 ├── colab/                   # notebooks de Google Colab (no entran al Actor)
-│   ├── eph_limpieza_nuevo.ipynb  # limpieza de la EPH (bases hogar e individual)
-│   ├── eph_eda_nuevo.ipynb       # análisis exploratorio de la EPH
-│   ├── eph_modelo_nuevo.ipynb    # entrenamiento y comparación de modelos → pickle
-│   ├── limpieza_salud.ipynb      # catálogo de planes de prepagas (SSSalud)
-│   └── EDA_salud.ipynb           # análisis exploratorio del catálogo de planes
+│   ├── limpieza.ipynb            # limpieza de la EPH (bases hogar e individual)
+│   ├── EDA.ipynb                 # análisis exploratorio de la EPH
+│   ├── features.ipynb            # recodificación de las variables → base del modelo
+│   ├── modelo.ipynb              # entrenamiento y comparación de modelos → pickle
+│   ├── salud_limpieza.ipynb      # catálogo de planes de prepagas (SSSalud)
+│   └── salud_EDA.ipynb           # análisis exploratorio del catálogo de planes
 ├── documentacion/           # documentación extra (no entra al Actor)
 │   └── manual_eph_1trim-2026.pdf # INDEC: diseño de registros de la EPH (códigos de cada variable)
 ├── Dockerfile               # imagen apify/actor-python:3.12
@@ -274,7 +275,7 @@ Para probar solo el modelo, sin la web, usá la consola o la API de Apify ([ver 
 3. **Actor local:** poné un input en `storage/key_value_stores/default/INPUT.json` y corré `python -m my_actor`. Los resultados quedan en `storage/datasets/default/`.
 4. **Deploy:** `apify login` y después `apify push`.
 5. **Make y web:** el [escenario es público](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta) y lleva un webhook, Apify y Google Sheets (este último solo para guardar los correos). La web se despliega en Vercel con la URL del webhook en la variable `MAKE_WEBHOOK_URL`; los pasos están en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#readme).
-6. **Notebooks y datos:** los notebooks de Google Colab (limpieza, análisis exploratorio y entrenamiento) están en [`colab/`](colab/). No entran en la imagen del Actor, que es solo inferencia. Los datos no están en el repositorio: los notebooks los leen desde `/content` de Colab (la EPH se descarga del [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos)). Para cambiar el modelo:
+6. **Notebooks y datos:** los notebooks de Google Colab (limpieza, análisis exploratorio, features y entrenamiento) están en [`colab/`](colab/). No entran en la imagen del Actor, que es solo inferencia. Los datos no están en el repositorio: los notebooks los leen desde `/content` de Colab (la EPH se descarga del [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos)). Para cambiar el modelo:
    1. corré el notebook del modelo, que guarda `modelo_entrenado.pkl`, y copialo sobre `modelos/modelo.pkl`;
    2. ajustá `my_actor/esquema.py` hasta que `cargar_modelo()` no informe features faltantes o sobrantes ni valores desconocidos;
    3. si cambió el notebook de features, rehacé `tests/datos/muestra_eph_modelo.csv` y corré los tests.
