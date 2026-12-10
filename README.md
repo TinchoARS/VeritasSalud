@@ -1,6 +1,6 @@
 # ObraSocialApp: clase de ingreso a partir de un formulario
 
-Actor de Apify que estima la **clase de ingreso** de una persona joven que trabaja a partir de las **10 respuestas de un formulario**. Usa un modelo de machine learning entrenado con la [Encuesta Permanente de Hogares (EPH) del INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos), sobre personas ocupadas de 18 a 35 años. La web **Veritas Salud** usa ese resultado como perfil de gasto para mostrarle a cada persona los planes de salud de su ciudad, su edad y su rango de precios.
+Actor de Apify que estima la **clase de ingreso** de una persona joven que trabaja a partir de las **7 respuestas de un formulario**. Usa un modelo de machine learning entrenado con la [Encuesta Permanente de Hogares (EPH) del INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos), sobre personas ocupadas de 18 a 35 años. La web **Veritas Salud** usa ese resultado como perfil de gasto para mostrarle a cada persona los planes de salud de su ciudad, su edad y su rango de precios.
 
 * **Actor:** [`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp)
 * **Repositorio del Actor y del modelo:** [`TinchoARS/VeritasSalud`](https://github.com/TinchoARS/VeritasSalud)
@@ -25,7 +25,7 @@ Para cada respuesta devuelve la clase con su tramo en pesos, la **probabilidad**
 ## 1. Arquitectura y flujo
 
 ```text
-Web Veritas Salud (Vercel) ──▶ POST /api/consulta: valida las 10 respuestas
+Web Veritas Salud (Vercel) ──▶ POST /api/consulta: valida las respuestas
 ──▶ Make: webhook ──▶ Apify ObraSocialApp, ejecución sincrónica (validación + preprocesamiento + inferencia)
 ──▶ Make: lee el dataset y responde a la web (unos 4 s) ──▶ Web: planes según Tier, ciudad y edad
                     └─▶ si la persona dejó su correo y dio permiso: fila en una planilla privada de Google Sheets
@@ -61,7 +61,7 @@ VeritasSalud/
 │   ├── main.py              # ciclo de vida del Actor (único módulo que usa el SDK de Apify)
 │   ├── procesamiento.py     # orquesta entrada → preprocesamiento → modelo → salida
 │   ├── entrada.py           # valida la forma del input
-│   ├── esquema.py           # las 10 preguntas, opciones aceptadas, ciudades y constantes
+│   ├── esquema.py           # las 7 preguntas, opciones aceptadas, ciudades y constantes
 │   ├── normalizacion.py     # conversores de texto, números y opciones
 │   ├── preprocesamiento.py  # respuestas → valores validados → fila de features
 │   ├── modelo.py            # carga segura del pickle y predicción
@@ -126,7 +126,7 @@ Por API, el endpoint sincrónico ejecuta el Actor y devuelve directamente los re
 curl -X POST "https://api.apify.com/v2/acts/tinchoars~obrasocialapp/run-sync-get-dataset-items" \
   -H "Authorization: Bearer $APIFY_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"formularios": [{"id_respuesta": "fila-2", "respuestas": {"sexo": "Mujer", "cobertura_salud": "Obra social", "nivel_educativo": "Universitario completo", "formalidad_empleo": "Sí", "horas_semana": 40, "edad": 27, "cuenta_propia": "No", "alquila": "Sí", "vive_depto": "Sí", "aglomerado": "Gran Rosario"}}]}'
+  -d '{"formularios": [{"id_respuesta": "fila-2", "respuestas": {"sexo": "Mujer", "cobertura_salud": "Obra social", "nivel_educativo": "Universitario completo", "formalidad_empleo": "Sí", "horas_semana": 40, "edad": 27, "aglomerado": "Gran Rosario"}}]}'
 ```
 
 ---
@@ -140,7 +140,7 @@ curl -X POST "https://api.apify.com/v2/acts/tinchoars~obrasocialapp/run-sync-get
 |`preprocesamiento.unificar_claves()`|Respuestas con el texto de cada pregunta|Respuestas con la clave interna|Reconoce cada pregunta sin importar mayúsculas, acentos ni signos. Ignora las columnas que no son del modelo (mail, nombre, fecha)|
 |`preprocesamiento.preprocesar_respuestas()`|Respuestas de un formulario|`RespuestaProcesada` (valores + errores)|Convierte cada respuesta según su tipo (número, entero, código EPH o categoría), valida obligatorios y rangos, y junta todos los errores del formulario|
 |`normalizacion.convertir_numero()`, `convertir_codigo()`, `convertir_categoria()`|Texto o número|Número, código EPH o categoría|Conversores puros: números en formato argentino (`$ 1.234,56`), etiquetas → código EPH, opciones → el texto que vio el modelo|
-|`preprocesamiento.a_features()`|Valores validados|Fila con las 10 features en el orden del modelo|Recodifica igual que el notebook de features del entrenamiento: cobertura a 1 (sin) o 2 (con), nivel educativo de 7 niveles a 3 grupos, edad a tramos (18–23, 24–29, 30–35) y ciudad al nombre que vio el modelo|
+|`preprocesamiento.a_features()`|Valores validados|Fila con las 7 features en el orden del modelo|Recodifica igual que el notebook de features del entrenamiento: cobertura a 1 (sin) o 2 (con), nivel educativo de 7 niveles a 3 grupos, edad a tramos (18–23, 24–29, 30–35) y ciudad al nombre que vio el modelo|
 |`modelo.cargar_modelo()`|`modelos/modelo.pkl`|`ModeloCargado` (pipeline, features, versión)|Lee el pickle con un `Unpickler` restringido (solo clases de scikit-learn, numpy y scipy). Valida que sea un clasificador con `predict_proba()`, que prediga las clases 1 y 2, que sus features coincidan con el formulario y que conozca las 32 ciudades que puede mandar el preprocesamiento|
 |`modelo.predecir()`|Filas de features|Clase, probabilidad y segmento|Predice la clase con el pipeline y calcula la probabilidad de la clase 2; el segmento sale de esa probabilidad (cortes en 0,5 y 0,75)|
 |`salidas.armar_resultado()`, `armar_rechazo()`|Predicción o errores, y ciudad|Ítem del dataset|Agrega el tramo en pesos, la ciudad y la región. No copia ninguna respuesta de la persona|
@@ -149,14 +149,14 @@ curl -X POST "https://api.apify.com/v2/acts/tinchoars~obrasocialapp/run-sync-get
 
 Dentro del pickle, el pipeline de scikit-learn completa el preprocesamiento antes del modelo:
 
-* `SimpleImputer(strategy="median")` sobre las 9 features numéricas;
+* `SimpleImputer(strategy="median")` sobre las 6 features numéricas;
 * `SimpleImputer(strategy="most_frequent")` + `OrdinalEncoder` sobre la ciudad (aglomerado). Una ciudad que el encoder no conoce se codificaría como -1 sin avisar, por eso el Actor verifica al cargar el modelo que conozca las 32.
 
 Como el Actor exige todas las respuestas, los imputadores nunca completan nada.
 
 ### 💡 Modelo seleccionado
 
-* **Modelo:** `GradientBoostingClassifier` de scikit-learn 1.6.1 (`learning_rate=0.05`, `max_depth=2`, `n_estimators=200`).
+* **Modelo:** `GradientBoostingClassifier` de scikit-learn 1.6.1 (`learning_rate=0.05`, `max_depth=3`, `n_estimators=200`).
   * Predice si el ingreso total individual de la persona (P47T de la EPH) es menor a $1.000.000 (clase 1) o de $1.000.000 o más (clase 2).
 * **¿Por qué?:**
   * Se compararon 5 modelos con la misma partición: 80 % para entrenar y 20 % para test, separados por hogar.
@@ -165,13 +165,14 @@ Como el Actor exige todas las respuestas, los imputadores nunca completan nada.
 
 |Modelo|F1 macro CV|Accuracy test|F1 macro test|
 |-|-|-|-|
-|**Gradient Boosting (ensamble)**|**0,777**|**0,795**|**0,781**|
-|Random Forest (ensamble)|0,772|0,781|0,773|
-|Regresión logística (clásico)|0,769|0,784|0,778|
-|MLP (red neuronal)|0,767|0,791|0,777|
-|KNN (clásico)|0,760|0,785|0,775|
+|**Gradient Boosting (ensamble)**|**0,777**|**0,797**|**0,783**|
+|Random Forest (ensamble)|0,773|0,787|0,777|
+|KNN (clásico)|0,771|0,784|0,771|
+|MLP (red neuronal)|0,770|0,779|0,768|
+|Regresión logística (clásico)|0,767|0,787|0,780|
 
-* **Qué pesa más en la predicción:** si el empleo está registrado (52 %), las horas trabajadas (12 %), la cobertura de salud (11 %) y la ciudad (9 %). Si trabaja por cuenta propia casi no pesa (0,3 %).
+* **Qué pesa más en la predicción:** si el empleo está registrado (53 %), la ciudad (15 %), las horas trabajadas (14 %) y la cobertura de salud (8 %). Después vienen la edad (4 %), el nivel educativo (4 %) y el sexo (2 %).
+* **Variables:** el modelo de 2026-12-10 usa 7. Se quitaron las preguntas de cuenta propia, alquiler y tipo de vivienda.
 
 ---
 
@@ -181,7 +182,7 @@ Como el Actor exige todas las respuestas, los imputadores nunca completan nada.
 |:---|:---|:---|:---|
 |`formularios`|`input`|`array` (1 a 1000)|Una entrada por respuesta del formulario|
 |`formularios[].id_respuesta`|`input`|`string` o `integer`|Identifica la respuesta (por ejemplo, el número de fila). No uses datos personales|
-|`formularios[].respuestas`|`input`|`object` o `string` JSON|Pregunta → respuesta, con las [10 preguntas del formulario](#las-10-preguntas-del-formulario)|
+|`formularios[].respuestas`|`input`|`object` o `string` JSON|Pregunta → respuesta, con las [7 preguntas del formulario](#las-7-preguntas-del-formulario)|
 |`id_respuesta`|`output`|`string`|El mismo identificador del input|
 |`estado`|`output`|`string`|`ok` si se pudo predecir, `invalido` si alguna respuesta no sirve|
 |`clase_ingreso`|`output`|`integer` o `null`|1 o 2 (`null` si es inválido)|
@@ -207,7 +208,7 @@ Hay [ejemplos completos de input y output](#ejemplos-de-input-y-output) en los a
   ![Métrica de negocio por Tier: Top 10 PPP, PPP ponderado y precio por punto](docs/metrica-negocio.jpeg)
 
 * **Métrica de modelo:**
-  * Accuracy **0,795** y F1 macro **0,781**.
+  * Accuracy **0,797** y F1 macro **0,783**.
   * Conjunto de evaluación: 1064 personas ocupadas de 18 a 35 años de la EPH. Es el 20 % del total (5259), separado por hogar, y no se usó para entrenar.
 
 |Clase|Precisión|Recall|F1|Casos en test|
@@ -215,7 +216,7 @@ Hay [ejemplos completos de input y output](#ejemplos-de-input-y-output) en los a
 |1 (menos de $1.000.000)|0,83|0,85|0,84|659|
 |2 ($1.000.000 o más)|0,74|0,71|0,73|405|
 
-* **Segmentos en test:** 63,6 % quedó en el segmento 1, 21,7 % en el 2 y 14,7 % en el 3. De las personas con probabilidad de 75 % o más, el 87,2 % efectivamente gana $1.000.000 o más.
+* **Segmentos en test:** 63,6 % quedó en el segmento 1, 21,4 % en el 2 y 14,9 % en el 3. De las personas con probabilidad de 75 % o más, el 84,9 % efectivamente gana $1.000.000 o más.
 * **Consistencia con el entrenamiento:** se tomaron las 4964 filas limpias de la EPH que tienen al menos 1 hora trabajada y se cargaron como formularios. El Actor armó exactamente las mismas features que el notebook de entrenamiento y dio la misma clase y la misma probabilidad que el pickle en el 100 % de los casos. `tests/test_modelo_real.py` lo verifica con una muestra de 41 filas que cubre todas las respuestas posibles y las 32 ciudades.
 
 ---
@@ -284,9 +285,9 @@ Para probar solo el modelo, sin la web, usá la consola o la API de Apify ([ver 
 
 ## Anexos
 
-### Las 10 preguntas del formulario
+### Las 7 preguntas del formulario
 
-Todas son **obligatorias**. Las preguntas se reconocen por su texto o por la clave interna, sin importar mayúsculas, acentos ni signos. Las columnas que no son de estas 10 preguntas (marca temporal, nombre, mail) se ignoran y no se guardan. Los códigos EPH de cada variable están en el [diseño de registros de la EPH del INDEC](https://github.com/TinchoARS/VeritasSalud/blob/main/documentacion/manual_eph_1trim-2026.pdf).
+Todas son **obligatorias**. Las preguntas se reconocen por su texto o por la clave interna, sin importar mayúsculas, acentos ni signos. Las columnas que no son de estas 7 preguntas (marca temporal, nombre, mail) se ignoran y no se guardan. Los códigos EPH de cada variable están en el [diseño de registros de la EPH del INDEC](https://github.com/TinchoARS/VeritasSalud/blob/main/documentacion/manual_eph_1trim-2026.pdf).
 
 |#|Pregunta (o clave interna)|Respuestas aceptadas|
 |-|-|-|
@@ -296,12 +297,9 @@ Todas son **obligatorias**. Las preguntas se reconocen por su texto o por la cla
 |4|¿Tu empleo está registrado? (`formalidad_empleo`)|Sí / No (también Registrado / No registrado, En blanco / En negro, Formal / Informal)|
 |5|¿Cuántas horas trabajaste la semana pasada en tu ocupación principal? (`horas_semana`)|Número de 1 a 168 (se aceptan decimales con coma o punto)|
 |6|Edad (`edad`)|Número entero de 18 a 35. El modelo usa tramos: 18–23, 24–29 y 30–35|
-|7|¿Trabajás por cuenta propia? (`cuenta_propia`)|Sí / No (también Cuenta propia, Independiente / Empleado, Asalariado, Patrón)|
-|8|¿Alquilás la vivienda donde vivís? (`alquila`)|Sí / No|
-|9|¿Vivís en un departamento? (`vive_depto`)|Sí / No (también Departamento / Casa)|
-|10|Ciudad (`aglomerado`)|Una de las [32 ciudades de la EPH](#ciudades-aceptadas), por nombre o código|
+|7|Ciudad (`aglomerado`)|Una de las [32 ciudades de la EPH](#ciudades-aceptadas), por nombre o código|
 
-Por compatibilidad con versiones anteriores, también se aceptan las claves `horas_trabajo` (por `horas_semana`) e `inquilino` (por `alquila`). Las preguntas que el modelo ya no usa (`tamano_establecimiento`, `calificacion_ocupacion`) se ignoran.
+Por compatibilidad con versiones anteriores, también se acepta la clave `horas_trabajo` (por `horas_semana`). Las preguntas que el modelo ya no usa (`cuenta_propia`, `alquila`, `vive_depto`, `tamano_establecimiento`, `calificacion_ocupacion`) se ignoran.
 
 ### Ejemplos de input y output
 
@@ -319,9 +317,6 @@ Input:
         "¿Tu empleo está registrado?": "Sí",
         "¿Cuántas horas trabajaste la semana pasada en tu ocupación principal?": "40",
         "Edad": "27",
-        "¿Trabajás por cuenta propia?": "No",
-        "¿Alquilás la vivienda donde vivís?": "Sí",
-        "¿Vivís en un departamento?": "Sí",
         "Ciudad": "Gran Rosario"
       }
     }
@@ -339,13 +334,13 @@ Output: cada formulario genera un ítem en el dataset, en el mismo orden en que 
     "clase_ingreso": 2,
     "ingreso_desde": 1000000,
     "ingreso_hasta": null,
-    "probabilidad_clase_2": 0.8016,
-    "segmento": 3,
+    "probabilidad_clase_2": 0.7423,
+    "segmento": 2,
     "aglomerado": 4,
     "aglomerado_nombre": "Gran Rosario",
     "region": "Pampeana",
     "errores": [],
-    "version_modelo": "f5a2cc31d32e"
+    "version_modelo": "43eab99ae083"
   },
   {
     "id_respuesta": "fila-5",
@@ -363,7 +358,7 @@ Output: cada formulario genera un ítem en el dataset, en el mismo orden en que 
       { "campo": "sexo", "motivo": "obligatorio sin respuesta" },
       { "campo": "horas_semana", "motivo": "mayor que el máximo permitido (168)" }
     ],
-    "version_modelo": "f5a2cc31d32e"
+    "version_modelo": "43eab99ae083"
   }
 ]
 ```
@@ -382,7 +377,6 @@ Los motivos de error posibles son estos:
 * El producto está orientado a un público joven: se entrenó con **personas de 18 a 35 años que trabajan** y solo acepta esas edades.
 * Estima el **ingreso total individual** de la persona (trabajo y otros ingresos), no el del hogar.
 * Los montos en pesos corresponden al **período de la encuesta** y no se ajustan por inflación.
-* La pregunta de si **trabaja por cuenta propia** casi no cambia el resultado: el modelo la requiere, pero le da muy poco peso.
 * Es una estimación estadística: en aproximadamente 2 de cada 10 casos la clase no coincide con la real.
 
 ### Privacidad y datos personales

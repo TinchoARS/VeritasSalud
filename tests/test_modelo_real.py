@@ -20,9 +20,6 @@ PERFIL_DE_INGRESO_ALTO = {
     '¿Tu empleo está registrado?': 'Sí',
     'Sexo': 'Varón',
     '¿Cuántas horas trabajaste la semana pasada en tu ocupación principal?': '48',
-    '¿Trabajás por cuenta propia?': 'No',
-    '¿Alquilás la vivienda donde vivís?': 'No',
-    '¿Vivís en un departamento?': 'Sí',
     '¿En qué ciudad vivís?': 'Capital Federal',
 }
 

@@ -30,25 +30,15 @@ FORMULARIO_REAL_COMPLETO = {
     '¿Tu empleo está registrado?': 'Sí',
     '¿Cuántas horas trabajaste la semana pasada en tu ocupación principal?': '40',
     'Edad': '27',
-    '¿Trabajás por cuenta propia?': 'No',
-    '¿Alquilás la vivienda donde vivís?': 'Sí',
-    '¿Vivís en un departamento?': 'Sí',
     'Ciudad': 'Gran Rosario',
 }
 
 MUESTRA_DE_ENTRENAMIENTO = Path(__file__).parent / 'datos' / 'muestra_eph_modelo.csv'
 PREFIJO_DE_LO_QUE_RECIBE_EL_MODELO = 'modelo_'
-CUENTA_PROPIA_EN_LA_EPH = 2
-INQUILINO_EN_LA_EPH = 3
-DEPARTAMENTO_EN_LA_EPH = 2
 
 
 def leer_muestra_de_entrenamiento() -> pd.DataFrame:
     return pd.read_csv(MUESTRA_DE_ENTRENAMIENTO)
-
-
-def responder_si_no(condicion: bool) -> str:
-    return 'Sí' if condicion else 'No'
 
 
 def fila_a_formulario(fila: pd.Series) -> dict[str, object]:
@@ -59,9 +49,6 @@ def fila_a_formulario(fila: pd.Series) -> dict[str, object]:
         'formalidad_empleo': fila['formalidad_empleo'],
         'horas_semana': fila['horas_semana'],
         'edad': int(fila['edad']),
-        'cuenta_propia': responder_si_no(fila['CAT_OCUP'] == CUENTA_PROPIA_EN_LA_EPH),
-        'alquila': responder_si_no(fila['tenencia_vivienda'] == INQUILINO_EN_LA_EPH),
-        'vive_depto': responder_si_no(fila['tipo_vivienda'] == DEPARTAMENTO_EN_LA_EPH),
         'aglomerado': fila['AGLOMERADO'],
     }
 

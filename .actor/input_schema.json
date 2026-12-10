@@ -8,7 +8,7 @@
             "title": "Formularios",
             "type": "array",
             "editor": "json",
-            "description": "Respuestas del formulario enviadas por Make o por la web. Cada elemento lleva 'id_respuesta' (texto o número) y 'respuestas' (objeto pregunta → respuesta, o ese objeto como texto JSON). Claves aceptadas: texto de la pregunta o clave interna (sexo, cobertura_salud, nivel_educativo, formalidad_empleo, horas_semana, edad, cuenta_propia, alquila, vive_depto, aglomerado). Todas son obligatorias. Las respuestas pueden ser la etiqueta ('Secundario completo', 'Obra social', 'Sí') o el código EPH (4). sexo: Varón o Mujer. cobertura_salud: Obra social, Prepaga o Sin cobertura. nivel_educativo: los 7 niveles de la EPH (el modelo los agrupa en 3). formalidad_empleo: ¿tu empleo está registrado? (Sí/No). horas_semana: horas trabajadas la semana pasada en la ocupación principal (1 a 168). edad: años cumplidos, de 18 a 35 (el modelo usa tramos 18–23, 24–29 y 30–35). cuenta_propia: ¿trabajás por cuenta propia? (Sí/No). alquila: ¿alquilás la vivienda donde vivís? (Sí/No). vive_depto: ¿vivís en un departamento? (Sí/No, Casa o Departamento). aglomerado es la ciudad: nombre ('Gran Rosario', 'Rosario', 'CABA'), columna del catálogo de planes ('agl_04_gran_rosario') o código EPH (4). Por compatibilidad también se aceptan las claves horas_trabajo e inquilino; tamano_establecimiento y calificacion_ocupacion se ignoran.",
+            "description": "Respuestas del formulario enviadas por Make o por la web. Cada elemento lleva 'id_respuesta' (texto o número) y 'respuestas' (objeto pregunta → respuesta, o ese objeto como texto JSON). Claves aceptadas: texto de la pregunta o clave interna (sexo, cobertura_salud, nivel_educativo, formalidad_empleo, horas_semana, edad, aglomerado). Todas son obligatorias. Las respuestas pueden ser la etiqueta ('Secundario completo', 'Obra social', 'Sí') o el código EPH (4). sexo: Varón o Mujer. cobertura_salud: Obra social, Prepaga o Sin cobertura. nivel_educativo: los 7 niveles de la EPH (el modelo los agrupa en 3). formalidad_empleo: ¿tu empleo está registrado? (Sí/No). horas_semana: horas trabajadas la semana pasada en la ocupación principal (1 a 168). edad: años cumplidos, de 18 a 35 (el modelo usa tramos 18–23, 24–29 y 30–35). aglomerado es la ciudad: nombre ('Gran Rosario', 'Rosario', 'CABA'), columna del catálogo de planes ('agl_04_gran_rosario') o código EPH (4). Por compatibilidad también se acepta la clave horas_trabajo; cuenta_propia, alquila, vive_depto, tamano_establecimiento y calificacion_ocupacion se ignoran.",
             "prefill": [
                 {
                     "id_respuesta": "fila-2",
@@ -19,9 +19,6 @@
                         "¿Tu empleo está registrado?": "Sí",
                         "¿Cuántas horas trabajaste la semana pasada en tu ocupación principal?": "40",
                         "Edad": "27",
-                        "¿Trabajás por cuenta propia?": "No",
-                        "¿Alquilás la vivienda donde vivís?": "Sí",
-                        "¿Vivís en un departamento?": "Sí",
                         "Ciudad": "Gran Rosario"
                     }
                 }

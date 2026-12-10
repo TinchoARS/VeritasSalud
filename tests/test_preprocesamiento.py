@@ -60,9 +60,6 @@ def test_el_esquema_real_genera_las_features_del_modelo_entrenado_en_su_orden() 
         'formalidad_empleo',
         'horas_semana',
         'edad',
-        'cuenta_propia',
-        'alquila',
-        'vive_depto',
         'AGLOMERADO',
     )
 
@@ -77,9 +74,6 @@ def test_el_esquema_real_arma_la_fila_del_modelo_desde_el_formulario() -> None:
         'formalidad_empleo': 1,
         'horas_semana': 40.0,
         'edad': 2,
-        'cuenta_propia': 0,
-        'alquila': 1,
-        'vive_depto': 1,
         'AGLOMERADO': 'Gran Rosario',
     }
 
@@ -100,14 +94,6 @@ def test_el_esquema_real_arma_la_fila_del_modelo_desde_el_formulario() -> None:
         ({'sexo': '1'}, {'sexo': 1}),
         ({'¿Cuántas horas trabajaste la semana pasada en tu ocupación principal?': '37,5'}, {'horas_semana': 37.5}),
         ({'horas_trabajo': '45'}, {'horas_semana': 45.0}),
-        ({'¿Trabajás por cuenta propia?': 'Sí'}, {'cuenta_propia': 1}),
-        ({'cuenta_propia': 'Empleado'}, {'cuenta_propia': 0}),
-        ({'cuenta_propia': '1'}, {'cuenta_propia': 1}),
-        ({'¿Alquilás la vivienda donde vivís?': 'Sí'}, {'alquila': 1}),
-        ({'inquilino': 'No'}, {'alquila': 0}),
-        ({'alquila': '0'}, {'alquila': 0}),
-        ({'¿Vivís en un departamento?': 'Sí'}, {'vive_depto': 1}),
-        ({'Tipo de vivienda': 'Casa'}, {'vive_depto': 0}),
     ],
 )
 def test_el_esquema_real_traduce_respuestas_a_codigos_eph(respuestas: dict[str, object], esperado: dict[str, object]) -> None:
@@ -145,10 +131,17 @@ def test_a_features_recodifica_como_el_notebook_de_features(
 
 
 def test_los_campos_que_el_modelo_ya_no_usa_se_ignoran() -> None:
-    con_campos_viejos = {**FORMULARIO_REAL_COMPLETO, 'tamano_establecimiento': 'Gigante', 'calificacion_ocupacion': 'x'}
+    con_campos_viejos = {
+        **FORMULARIO_REAL_COMPLETO,
+        'tamano_establecimiento': 'Gigante',
+        'calificacion_ocupacion': 'x',
+        '¿Trabajás por cuenta propia?': 'A veces',
+        '¿Alquilás la vivienda donde vivís?': 'Tal vez',
+        '¿Vivís en un departamento?': 'Pieza',
+    }
     procesada = preprocesar_respuestas(con_campos_viejos)
     assert procesada.es_valida
-    assert 'tamano_establecimiento' not in procesada.valores
+    assert set(procesada.valores) == set(ESQUEMA.features)
 
 
 def test_el_esquema_real_junta_los_errores_de_todo_el_formulario() -> None:
@@ -156,13 +149,13 @@ def test_el_esquema_real_junta_los_errores_de_todo_el_formulario() -> None:
         **FORMULARIO_REAL_COMPLETO,
         'Cobertura de salud': 'Seguro privado',
         'Sexo': 'Otro',
-        '¿Trabajás por cuenta propia?': 'A veces',
+        '¿Tu empleo está registrado?': 'A veces',
     }
     errores = preprocesar_respuestas(formulario).errores
     assert errores == (
         ErrorDeCampo('sexo', 'opción no reconocida'),
         ErrorDeCampo('cobertura_salud', 'opción no reconocida'),
-        ErrorDeCampo('cuenta_propia', 'opción no reconocida'),
+        ErrorDeCampo('formalidad_empleo', 'opción no reconocida'),
     )
 
 
@@ -174,27 +167,6 @@ def test_las_horas_no_pueden_superar_las_de_una_semana(horas: str, motivo: str) 
     pregunta = '¿Cuántas horas trabajaste la semana pasada en tu ocupación principal?'
     errores = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, pregunta: horas}).errores
     assert errores == (ErrorDeCampo('horas_semana', motivo),)
-
-
-@pytest.mark.parametrize('valor', ['Inquilino', '2', 'Tal vez'])
-def test_alquila_solo_acepta_si_o_no(valor: str) -> None:
-    errores = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, '¿Alquilás la vivienda donde vivís?': valor}).errores
-    assert errores == (ErrorDeCampo('alquila', 'opción no reconocida'),)
-
-
-@pytest.mark.parametrize('valor', ['Pieza', '2', 'Tal vez'])
-def test_vive_depto_solo_acepta_si_no_casa_o_departamento(valor: str) -> None:
-    errores = preprocesar_respuestas({**FORMULARIO_REAL_COMPLETO, '¿Vivís en un departamento?': valor}).errores
-    assert errores == (ErrorDeCampo('vive_depto', 'opción no reconocida'),)
-
-
-@pytest.mark.parametrize(
-    'campo_sin_responder', ['¿Trabajás por cuenta propia?', '¿Vivís en un departamento?', '¿Alquilás la vivienda donde vivís?']
-)
-def test_las_preguntas_nuevas_son_obligatorias(campo_sin_responder: str) -> None:
-    incompleto = {pregunta: valor for pregunta, valor in FORMULARIO_REAL_COMPLETO.items() if pregunta != campo_sin_responder}
-    errores = preprocesar_respuestas(incompleto).errores
-    assert [error.motivo for error in errores] == ['obligatorio sin respuesta']
 
 
 @pytest.mark.parametrize(

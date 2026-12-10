@@ -87,30 +87,6 @@ CODIGOS_SEXO = {
     'femenino': 2,
 }
 
-CODIGOS_SI_NO = {
-    'si': 1,
-    'no': 0,
-}
-
-CODIGOS_CUENTA_PROPIA = {
-    **CODIGOS_SI_NO,
-    'cuenta propia': 1,
-    'por cuenta propia': 1,
-    'independiente': 1,
-    'empleado': 0,
-    'asalariado': 0,
-    'en relacion de dependencia': 0,
-    'patron': 0,
-    'empleador': 0,
-}
-
-CODIGOS_VIVE_DEPTO = {
-    **CODIGOS_SI_NO,
-    'departamento': 1,
-    'depto': 1,
-    'casa': 0,
-}
-
 HORAS_MINIMAS = 1
 HORAS_POR_SEMANA = 168
 
@@ -330,24 +306,6 @@ CAMPOS: tuple[Campo, ...] = (
         minimo=EDAD_MINIMA,
         maximo=EDAD_MAXIMA,
         recodificacion=TRAMO_POR_EDAD,
-    ),
-    Campo(
-        'cuenta_propia',
-        TipoCampo.CODIGO,
-        alias=('Cuenta propia', '¿Trabajás por cuenta propia?', '¿Sos trabajador por cuenta propia?'),
-        opciones=CODIGOS_CUENTA_PROPIA,
-    ),
-    Campo(
-        'alquila',
-        TipoCampo.CODIGO,
-        alias=('inquilino', '¿Alquilás la vivienda donde vivís?', '¿Sos inquilino?'),
-        opciones=CODIGOS_SI_NO,
-    ),
-    Campo(
-        'vive_depto',
-        TipoCampo.CODIGO,
-        alias=('Vive en departamento', '¿Vivís en un departamento?', 'Tipo de vivienda'),
-        opciones=CODIGOS_VIVE_DEPTO,
     ),
     Campo(
         CLAVE_AGLOMERADO,
