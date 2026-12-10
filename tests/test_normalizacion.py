@@ -43,13 +43,18 @@ def test_es_vacio_no_confunde_ceros_ni_negativas(valor: object) -> None:
         ('2,75', 2.75),
         ('1.234.567', 1234567.0),
         ('-10', -10.0),
+        ('  40  ', 40.0),
+        ('1 234', 1234.0),
     ],
 )
 def test_convertir_numero_acepta_formatos_argentinos_e_internacionales(valor: object, esperado: float) -> None:
     assert convertir_numero(valor) == pytest.approx(esperado)
 
 
-@pytest.mark.parametrize('valor', ['abc', '', True, None, ['1']])
+@pytest.mark.parametrize(
+    'valor',
+    ['abc', '', True, None, ['1'], '1E+24', '1e24', '12abc3', '40 horas', '4-0', 'nan', 'inf', float('inf'), float('nan')],
+)
 def test_convertir_numero_rechaza_valores_no_numericos(valor: object) -> None:
     with pytest.raises(ValorInvalido):
         convertir_numero(valor)
