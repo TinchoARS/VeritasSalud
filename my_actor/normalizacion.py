@@ -1,3 +1,4 @@
+import math
 import re
 import unicodedata
 from collections.abc import Mapping
@@ -5,7 +6,8 @@ from collections.abc import Mapping
 from my_actor.errores import ValorInvalido
 
 PATRON_MILES_CON_PUNTO = re.compile(r'-?\d{1,3}(\.\d{3})+')
-PATRON_CARACTERES_NO_NUMERICOS = re.compile(r'[^\d,.\-]')
+PATRON_DECORACION_NUMERICA = re.compile(r'[\s$]')
+PATRON_NUMERO_CON_SEPARADORES = re.compile(r'-?[\d.,]+')
 PATRON_NO_ALFANUMERICO = re.compile(r'[^a-z0-9]+')
 
 
@@ -26,13 +28,22 @@ def convertir_numero(valor: object) -> float:
     if isinstance(valor, bool):
         raise ValorInvalido('no es un número')
     if isinstance(valor, int | float):
-        return float(valor)
+        return validar_finito(float(valor))
     if not isinstance(valor, str):
         raise ValorInvalido('no es un número')
+    limpio = PATRON_DECORACION_NUMERICA.sub('', valor)
+    if not PATRON_NUMERO_CON_SEPARADORES.fullmatch(limpio):
+        raise ValorInvalido('no es un número')
     try:
-        return float(unificar_separador_decimal(PATRON_CARACTERES_NO_NUMERICOS.sub('', valor)))
+        return validar_finito(float(unificar_separador_decimal(limpio)))
     except ValueError as error:
         raise ValorInvalido('no es un número') from error
+
+
+def validar_finito(numero: float) -> float:
+    if not math.isfinite(numero):
+        raise ValorInvalido('no es un número')
+    return numero
 
 
 def unificar_separador_decimal(numero: str) -> str:
