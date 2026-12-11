@@ -385,6 +385,7 @@ La web [Veritas Salud](https://veritas-salud.vercel.app), pensada para jóvenes 
 * La web revisa las respuestas antes de llamar al Actor. Si algo no sirve, dice qué campo revisar.
 * El correo es opcional y solo se guarda, en una base de datos privada de Supabase, si la persona marca el permiso. Nunca llega al Actor.
 * El resultado cruza el `Tier` con la ciudad y la edad: muestra los planes de prepaga del catálogo de la Superintendencia de Servicios de Salud para ese perfil, con precios de referencia.
+* Muestra 5 planes en el orden elegido y un botón para ver todos. Un interruptor deja solo los planes sin copagos informados, y se pueden marcar hasta 3 para compararlos en una tabla con la cuota, los copagos y los extras de cada uno.
 
 ### Preguntas frecuentes
 
