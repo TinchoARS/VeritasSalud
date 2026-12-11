@@ -33,7 +33,13 @@ Web Veritas Salud (Vercel) ──▶ POST /api/consulta: valida las respuestas
 
 Desde diciembre de 2026 la web prueba primero con **n8n** en un servidor propio, que hace lo mismo que Make (webhook → Actor → respuesta) con el mismo contrato; si el servidor está apagado, usa Make. El Actor recibe exactamente lo mismo en los dos casos.
 
-![Escenario de Make: Consulta desde la web → Ejecutar ObraSocialApp → Leer predicción → Responder a la web → Guardar consulta con correo; si Apify falla, Responder error de Apify](docs/make-workflow.png)
+Flujo de **n8n** (el camino principal): el webhook recibe la consulta, un pedido HTTP ejecuta el Actor en modo sincrónico y devuelve sus resultados, y la respuesta va a la web; si Apify falla, responde con error.
+
+![Flujo de n8n: Consulta desde la web → Ejecutar ObraSocialApp → Responder a la web; si falla, Responder error de Apify](docs/n8n-workflow.png)
+
+Escenario de **Make** (el respaldo): hace lo mismo, pero lee el dataset en un paso aparte.
+
+![Escenario de Make: Consulta desde la web → Ejecutar ObraSocialApp → Leer predicción → Responder a la web; si Apify falla, Responder error de Apify](docs/make-workflow.png)
 
 |Etapa|Dónde|Qué hace|
 |-|-|-|
@@ -74,6 +80,7 @@ VeritasSalud/
 ├── tests/                   # 168 tests con pytest (los que usan modelo, usan el real)
 ├── docs/
 │   ├── make-workflow.png    # captura del escenario de Make
+│   ├── n8n-workflow.png     # captura del flujo de n8n
 │   └── metrica-negocio.jpeg # métrica de negocio por Tier
 ├── colab/                   # notebooks de Google Colab (no entran al Actor)
 │   ├── limpieza.ipynb            # limpieza de la EPH (bases hogar e individual)
@@ -276,7 +283,7 @@ Para probar solo el modelo, sin la web, usá la consola o la API de Apify ([ver 
 2. **Tests:** `python -m pytest -q`. `tests/test_modelo_real.py` compara la salida del Actor contra el modelo real.
 3. **Actor local:** poné un input en `storage/key_value_stores/default/INPUT.json` y corré `python -m my_actor`. Los resultados quedan en `storage/datasets/default/`.
 4. **Deploy:** `apify login` y después `apify push`.
-5. **Make y web:** el [escenario es público](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta) y lleva un webhook y Apify. Desde el 11/12/2026 los correos los guarda la web en Supabase, no Make (la captura de arriba todavía muestra el paso de Google Sheets que se sacó). La web se despliega en Vercel con la URL del webhook en la variable `MAKE_WEBHOOK_URL`; los pasos están en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#readme).
+5. **Make y web:** el [escenario es público](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta) y lleva un webhook y Apify. Desde el 11/12/2026 los correos los guarda la web en Supabase, no Make. La web se despliega en Vercel con la URL del webhook en la variable `MAKE_WEBHOOK_URL`; los pasos están en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#readme).
 6. **Notebooks y datos:** los notebooks de Google Colab (limpieza, análisis exploratorio, features y entrenamiento) están en [`colab/`](colab/). No entran en la imagen del Actor, que es solo inferencia. Los datos no están en el repositorio: los notebooks los leen desde `/content` de Colab (la EPH se descarga del [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos)). Para cambiar el modelo:
    1. corré el notebook del modelo, que guarda `modelo_entrenado.pkl`, y copialo sobre `modelos/modelo.pkl`;
    2. ajustá `my_actor/esquema.py` hasta que `cargar_modelo()` no informe features faltantes o sobrantes ni valores desconocidos;
