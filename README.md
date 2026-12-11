@@ -382,7 +382,7 @@ Los motivos de error posibles son estos:
 
 ### Limitaciones
 
-* El producto está orientado a un público joven: se entrenó con **personas de 18 a 35 años que trabajan** y solo acepta esas edades.
+* El producto está pensado para un público joven: se entrenó con **personas de 18 a 35 años que trabajan** y solo acepta esas edades.
 * Estima el **ingreso total individual** de la persona (trabajo y otros ingresos), no el del hogar.
 * Los montos en pesos corresponden al **período de la encuesta** y no se ajustan por inflación.
 * Es una estimación estadística: en aproximadamente 2 de cada 10 casos la clase no coincide con la real.
@@ -396,7 +396,7 @@ Los motivos de error posibles son estos:
 
 ### Operación de la web
 
-La web [Veritas Salud](https://veritas-salud.vercel.app) reemplazó a la app de AppSheet para que la persona vea el resultado sin crear una cuenta ni esperar.
+La web [Veritas Salud](https://veritas-salud.vercel.app), pensada para jóvenes de 18 a 35 años ya incorporados al mercado laboral, reemplazó a la app de AppSheet para que la persona vea el resultado sin crear una cuenta ni esperar.
 
 * No hay inicio de sesión: la persona completa el formulario y ve el resultado en la misma página, en unos segundos.
 * La web revisa las respuestas antes de llamar a Make. Si algo no sirve, dice qué campo revisar.
