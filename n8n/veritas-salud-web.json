@@ -1,0 +1,136 @@
+{
+  "name": "Veritas Salud - Web → Apify → respuesta",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "veritas-salud-consulta",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "3f6f1d2a-8b1e-4c5a-9d0e-1a2b3c4d5e01",
+      "name": "Consulta desde la web",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/tinchoars~obrasocialapp/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "timeout",
+              "value": "45"
+            },
+            {
+              "name": "clean",
+              "value": "true"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body.entrada }}",
+        "options": {
+          "timeout": 50000
+        }
+      },
+      "id": "3f6f1d2a-8b1e-4c5a-9d0e-1a2b3c4d5e02",
+      "name": "Ejecutar ObraSocialApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        256,
+        208
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"estado\": $json.estado || \"\", \"clase_ingreso\": $json.clase_ingreso || \"\", \"segmento\": $json.segmento || \"\", \"probabilidad_clase_2\": $json.probabilidad_clase_2 ?? \"\", \"aglomerado\": $json.aglomerado || \"\", \"aglomerado_nombre\": $json.aglomerado_nombre || \"\", \"region\": $json.region || \"\", \"campos_con_error\": ($json.errores || []).map(error => error.campo).join(\",\"), \"version_modelo\": $json.version_modelo || \"\" } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "3f6f1d2a-8b1e-4c5a-9d0e-1a2b3c4d5e03",
+      "name": "Responder a la web",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        544,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"estado\": \"error\", \"detalle\": String($json.error?.message || $json.error || \"\").slice(0, 200) } }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "3f6f1d2a-8b1e-4c5a-9d0e-1a2b3c4d5e04",
+      "name": "Responder error de Apify",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        544,
+        320
+      ]
+    }
+  ],
+  "connections": {
+    "Consulta desde la web": {
+      "main": [
+        [
+          {
+            "node": "Ejecutar ObraSocialApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ejecutar ObraSocialApp": {
+      "main": [
+        [
+          {
+            "node": "Responder a la web",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error de Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "executionTimeout": 90,
+    "binaryMode": "separate"
+  },
+  "active": false
+}

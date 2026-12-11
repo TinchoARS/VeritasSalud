@@ -1,10 +1,11 @@
 # ObraSocialApp: clase de ingreso a partir de un formulario
 
-Actor de Apify que estima la **clase de ingreso** de una persona joven que trabaja a partir de las **7 respuestas de un formulario**. Usa un modelo de machine learning entrenado con la [Encuesta Permanente de Hogares (EPH) del INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos), sobre personas ocupadas de 18 a 35 años. La web **Veritas Salud** usa ese resultado como perfil de gasto para mostrarle a cada persona los planes de salud de su ciudad, su edad y su rango de precios.
+Actor de Apify que estima la clase de ingreso de una persona joven que trabaja a partir de 7 respuestas de un formulario. El modelo se entrenó con la [Encuesta Permanente de Hogares (EPH) del INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos), sobre personas ocupadas de 18 a 35 años. La web Veritas Salud toma ese resultado como perfil de gasto y le muestra a cada persona los planes de salud de su ciudad, para su edad y su rango de precios.
 
 * **Actor:** [`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp)
 * **Repositorio del Actor y del modelo:** [`TinchoARS/VeritasSalud`](https://github.com/TinchoARS/VeritasSalud)
 * **Web Veritas Salud:** [veritas-salud.vercel.app](https://veritas-salud.vercel.app), con su código en [`TinchoARS/VeritasSalud-Web`](https://github.com/TinchoARS/VeritasSalud-Web)
+* **Flujo de n8n:** [`n8n/`](n8n/)
 * **Escenario de Make (público):** [Veritas Salud - Web → Apify → respuesta](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta)
 
 |Clase|Ingreso total individual por mes|
@@ -12,48 +13,46 @@ Actor de Apify que estima la **clase de ingreso** de una persona joven que traba
 |1|menos de $1.000.000|
 |2|$1.000.000 o más|
 
-Para cada respuesta devuelve la clase con su tramo en pesos, la **probabilidad** de ganar $1.000.000 o más, un **segmento** de 1 a 3 según esa probabilidad, la **ciudad** (aglomerado EPH) y la **región**.
+Para cada respuesta devuelve la clase con su tramo en pesos, la probabilidad de ganar $1.000.000 o más, un segmento de 1 a 3 que sale de esa probabilidad, la ciudad (aglomerado EPH) y la región.
 
 |Segmento|Probabilidad de ganar $1.000.000 o más|
 |-|-|
 |1|50 % o menos (es la clase 1)|
 |2|más de 50 % y hasta 75 %|
-|3|más de 75 %| El Actor **no hace scraping ni descarga nada** y **no guarda las respuestas**: recibe el JSON desde Make, lo prepara y ejecuta el modelo.
+|3|más de 75 %|
 
----
+El Actor solo recibe el JSON que le manda el orquestador (n8n o Make), lo prepara y ejecuta el modelo. No descarga datos de ningún lado ni guarda las respuestas.
 
 ## 1. Arquitectura y flujo
 
 ```text
 Web Veritas Salud (Vercel) ──▶ POST /api/consulta: valida las respuestas
-──▶ Make: webhook ──▶ Apify ObraSocialApp, ejecución sincrónica (validación + preprocesamiento + inferencia)
-──▶ Make: lee el dataset y responde a la web (unos 4 s) ──▶ Web: planes según Tier, ciudad y edad
+──▶ n8n (o Make si n8n no responde): webhook ──▶ Apify ObraSocialApp, ejecución sincrónica (validación + preprocesamiento + inferencia)
+──▶ n8n o Make devuelve el resultado a la web (5 a 8 s en total) ──▶ Web: planes según Tier, ciudad y edad
                     └─▶ si la persona dejó su correo y dio permiso: la web guarda la consulta en Supabase
 ```
 
-Desde diciembre de 2026 la web prueba primero con **n8n** en un servidor propio, que hace lo mismo que Make (webhook → Actor → respuesta) con el mismo contrato; si el servidor está apagado, usa Make. El Actor recibe exactamente lo mismo en los dos casos.
+Desde diciembre de 2026 la web prueba primero con n8n, que corre en un servidor propio. Si el servidor está apagado, usa Make. Los dos tienen el mismo contrato y le mandan al Actor exactamente el mismo input.
 
-Flujo de **n8n** (el camino principal): el webhook recibe la consulta, un pedido HTTP ejecuta el Actor en modo sincrónico y devuelve sus resultados, y la respuesta va a la web; si Apify falla, responde con error.
+En n8n, el webhook recibe la consulta y un pedido HTTP ejecuta el Actor en modo sincrónico, que devuelve los resultados en la misma respuesta. Si Apify falla, la web recibe un error. El flujo exportado y cómo importarlo están en [`n8n/`](n8n/).
 
 ![Flujo de n8n: Consulta desde la web → Ejecutar ObraSocialApp → Responder a la web; si falla, Responder error de Apify](docs/n8n-workflow.png)
 
-Escenario de **Make** (el respaldo): hace lo mismo, pero lee el dataset en un paso aparte.
+El escenario de Make, que queda de respaldo, lee el dataset en un paso aparte:
 
 ![Escenario de Make: Consulta desde la web → Ejecutar ObraSocialApp → Leer predicción → Responder a la web; si Apify falla, Responder error de Apify](docs/make-workflow.png)
 
 |Etapa|Dónde|Qué hace|
 |-|-|-|
-|Formulario|Web|La persona completa 3 pasos. La web valida las respuestas con el mismo esquema del formulario y las manda al webhook de Make con un identificador al azar (`web-<uuid>`). El correo, si lo hay, va aparte y nunca llega al Actor.|
-|Llamada al Actor|Make|Ejecuta el Actor en modo sincrónico, con un solo formulario en el input.|
+|Formulario|Web|La persona completa 3 pasos. La web valida las respuestas con el mismo esquema del formulario y las manda al webhook con un identificador al azar (`web-<uuid>`). El correo, si lo hay, va aparte y nunca llega al Actor.|
+|Llamada al Actor|n8n o Make|Ejecuta el Actor en modo sincrónico, con un solo formulario en el input.|
 |Preprocesamiento|Apify|Valida la forma del input, reconoce cada pregunta y convierte cada respuesta al código que vio el modelo. Junta todos los errores de cada formulario.|
 |Inferencia|Apify|Ejecuta `modelos/modelo.pkl` solo con los formularios válidos. Un formulario inválido no frena al resto.|
-|Respuesta|Make → Web|Lee el ítem del dataset y responde al webhook con el estado, la clase, la ciudad y los campos con error. La web cruza la clase con el catálogo de planes y los muestra en la misma página.|
+|Respuesta|n8n o Make → Web|Toma el ítem del dataset y responde al webhook con el estado, la clase, la ciudad y los campos con error. La web cruza la clase con el catálogo de planes y los muestra en la misma página.|
 |Registro opcional|Web → Supabase|Si la persona dejó su correo, aceptó guardarlo y el resultado es `ok`, la web guarda la consulta en una base de datos privada de Supabase: el resultado del modelo (Tier, clase y probabilidad), la ciudad y su región, la edad, la cobertura, la versión del modelo y, aparte, el correo con la fecha del permiso. Ni Make ni el Actor ven el correo guardado. Detalle en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#dónde-se-guardan-las-consultas).|
-|Errores|Make → Web|Si Apify falla, Make responde con error y la web ofrece volver a intentar. Si el Actor marca el formulario como inválido, la web dice qué campos revisar.|
+|Errores|n8n o Make → Web|Si Apify falla, el orquestador responde con error y la web ofrece volver a intentar. Si el Actor marca el formulario como inválido, la web dice qué campos revisar.|
 
-Cada consulta de la web es **una ejecución con un solo formulario**, porque la persona espera el resultado en la página. El Actor también acepta hasta 1000 formularios por ejecución para procesar en lote, que es lo más barato cuando no hace falta la respuesta al instante (ver [costo](#7-costo-computacional-de-una-corrida-de-inferencia)).
-
----
+Cada consulta de la web es una ejecución con un solo formulario, porque la persona espera el resultado en la página. El Actor también acepta hasta 1000 formularios por ejecución; en lote sale mucho más barato si no hace falta la respuesta al instante (ver [costo](#7-costo-computacional-de-una-corrida-de-inferencia)).
 
 ## 2. Estructura del repositorio
 
@@ -77,7 +76,10 @@ VeritasSalud/
 │   └── errores.py           # excepciones propias
 ├── modelos/
 │   └── modelo.pkl           # modelo entrenado (el Actor solo hace inferencia)
-├── tests/                   # 168 tests con pytest (los que usan modelo, usan el real)
+├── tests/                   # 162 tests con pytest (los que usan modelo, usan el real)
+├── n8n/
+│   ├── veritas-salud-web.json  # flujo de n8n exportado, sin credenciales
+│   └── README.md               # qué hace cada nodo y cómo importarlo
 ├── docs/
 │   ├── make-workflow.png    # captura del escenario de Make
 │   ├── n8n-workflow.png     # captura del flujo de n8n
@@ -95,8 +97,6 @@ VeritasSalud/
 ├── requirements.txt         # mismas versiones que el entrenamiento
 └── README.md
 ```
-
----
 
 ## 3. Actor de Apify
 
@@ -137,8 +137,6 @@ curl -X POST "https://api.apify.com/v2/acts/tinchoars~obrasocialapp/run-sync-get
   -d '{"formularios": [{"id_respuesta": "fila-2", "respuestas": {"sexo": "Mujer", "cobertura_salud": "Obra social", "nivel_educativo": "Universitario completo", "formalidad_empleo": "Sí", "horas_semana": 40, "edad": 27, "aglomerado": "Gran Rosario"}}]}'
 ```
 
----
-
 ## 4. Funciones de ETL, preprocesamiento y modelo
 
 |Función|Input|Output|Descripción|
@@ -162,14 +160,11 @@ Dentro del pickle, el pipeline de scikit-learn completa el preprocesamiento ante
 
 Como el Actor exige todas las respuestas, los imputadores nunca completan nada.
 
-### 💡 Modelo seleccionado
+### Modelo seleccionado
 
 * **Modelo:** `GradientBoostingClassifier` de scikit-learn 1.6.1 (`learning_rate=0.05`, `max_depth=3`, `n_estimators=200`).
   * Predice si el ingreso total individual de la persona (P47T de la EPH) es menor a $1.000.000 (clase 1) o de $1.000.000 o más (clase 2).
-* **¿Por qué?:**
-  * Se compararon 5 modelos con la misma partición: 80 % para entrenar y 20 % para test, separados por hogar.
-  * La búsqueda de hiperparámetros se hizo con validación cruzada de 5 grupos por hogar, optimizando F1 macro.
-  * Se eligió el de **mayor F1 macro en validación cruzada**, que además tuvo la mayor accuracy y el mayor F1 macro en test.
+* **Por qué este:** se compararon 5 modelos con la misma partición (80 % para entrenar y 20 % para test, separados por hogar) y una búsqueda de hiperparámetros con validación cruzada de 5 grupos por hogar que optimizaba F1 macro. Gradient Boosting tuvo el mayor F1 macro en validación cruzada y también la mayor accuracy y el mayor F1 macro en test.
 
 |Modelo|F1 macro CV|Accuracy test|F1 macro test|
 |-|-|-|-|
@@ -181,8 +176,6 @@ Como el Actor exige todas las respuestas, los imputadores nunca completan nada.
 
 * **Qué pesa más en la predicción:** si el empleo está registrado (53 %), la ciudad (15 %), las horas trabajadas (14 %) y la cobertura de salud (8 %). Después vienen la edad (4 %), el nivel educativo (4 %) y el sexo (2 %).
 * **Variables:** el modelo de 2026-12-10 usa 7. Se quitaron las preguntas de cuenta propia, alquiler y tipo de vivienda.
-
----
 
 ## 5. Contrato del actor de inferencia
 
@@ -207,17 +200,13 @@ Como el Actor exige todas las respuestas, los imputadores nunca completan nada.
 
 Hay [ejemplos completos de input y output](#ejemplos-de-input-y-output) en los anexos.
 
----
-
 ## 6. Métricas
 
 * **Métrica de negocio:** para cada Tier, el Top 10 PPP, el PPP ponderado y el precio por punto de los planes.
 
   ![Métrica de negocio por Tier: Top 10 PPP, PPP ponderado y precio por punto](docs/metrica-negocio.jpeg)
 
-* **Métrica de modelo:**
-  * Accuracy **0,797** y F1 macro **0,783**.
-  * Conjunto de evaluación: 1064 personas ocupadas de 18 a 35 años de la EPH. Es el 20 % del total (5259), separado por hogar, y no se usó para entrenar.
+* **Métrica de modelo:** accuracy 0,797 y F1 macro 0,783, sobre 1064 personas ocupadas de 18 a 35 años de la EPH: el 20 % del total (5259), separado por hogar, que no se usó para entrenar.
 
 |Clase|Precisión|Recall|F1|Casos en test|
 |-|-|-|-|-|
@@ -226,8 +215,6 @@ Hay [ejemplos completos de input y output](#ejemplos-de-input-y-output) en los a
 
 * **Segmentos en test:** 63,6 % quedó en el segmento 1, 21,4 % en el 2 y 14,9 % en el 3. De las personas con probabilidad de 75 % o más, el 84,9 % efectivamente gana $1.000.000 o más.
 * **Consistencia con el entrenamiento:** se tomaron las 4964 filas limpias de la EPH que tienen al menos 1 hora trabajada y se cargaron como formularios. El Actor armó exactamente las mismas features que el notebook de entrenamiento y dio la misma clase y la misma probabilidad que el pickle en el 100 % de los casos. `tests/test_modelo_real.py` lo verifica con una muestra de 41 filas que cubre todas las respuestas posibles y las 32 ciudades.
-
----
 
 ## 7. Costo computacional de una corrida de inferencia
 
@@ -241,32 +228,31 @@ Medido en ejecuciones reales en Apify (build 0.1.9, 1 GB de memoria):
 |Unidades de cómputo|0,0020 CU|0,0022 CU|
 |Costo total en Apify|~0,0005 USD|~0,0056 USD|
 
-* **Costo estimado por 1.000 registros:** ~0,006 USD si van en una sola ejecución. Casi todo es la escritura de los 1000 ítems en el dataset (0,005 USD). El cómputo es menos de 0,0005 USD.
-* Casi todo el tiempo de una corrida es el arranque y la carga del modelo. Por eso, para procesar muchas respuestas juntas conviene el lote: 1000 respuestas en ejecuciones separadas costarían unos 0,50 USD, unas 90 veces más.
-* **Con la web**, cada consulta es una ejecución: unos 0,0005 USD de Apify. En Make cada consulta usa 4 o 5 créditos, así que el plan gratis (1000 créditos al mes) alcanza para unas 200 consultas, unos 0,10 USD de Apify.
+* **Costo estimado por 1.000 registros:** ~0,006 USD si van en una sola ejecución, y casi todo es la escritura de los 1000 ítems en el dataset (0,005 USD); el cómputo no llega a 0,0005 USD.
+* La mayor parte de cada corrida se va en arrancar y cargar el modelo, así que con muchas respuestas conviene el lote: 1000 respuestas en ejecuciones separadas costarían unos 0,50 USD, unas 90 veces más.
+* **Con la web**, cada consulta es una ejecución: unos 0,0005 USD de Apify. n8n corre en un servidor propio y no cobra por consulta. Cuando responde Make, cada consulta usa 4 o 5 créditos, y el plan gratis (1000 créditos al mes) alcanza para unas 200.
 * El Actor usa unos 130 MB: se puede bajar la memoria a 512 MB en las opciones de ejecución.
-
----
 
 ## 8. Cómo correr el proyecto
 
 ### Probalo en vivo
 
-El proyecto está **en producción**: la web, el escenario de Make y el Actor están publicados y corriendo.
+La web, los orquestadores y el Actor están publicados y funcionando.
 
 |Pieza|Link|Estado|
 |-|-|-|
 |Web Veritas Salud|[veritas-salud.vercel.app](https://veritas-salud.vercel.app)|Pública, sin registro|
 |Código de la web|[`TinchoARS/VeritasSalud-Web`](https://github.com/TinchoARS/VeritasSalud-Web)|Público|
-|Escenario de Make|[Veritas Salud - Web → Apify → respuesta](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta)|Activo, responde por webhook|
+|Flujo de n8n|[`n8n/`](n8n/)|Activo cuando el servidor está prendido|
+|Escenario de Make|[Veritas Salud - Web → Apify → respuesta](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta)|Activo, de respaldo|
 |Actor de Apify|[`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp)|Público, build en producción|
 
 Cómo ver el flujo completo:
 
 1. Entrá a la web y completá los 3 pasos del formulario: sobre vos, tu trabajo y tu hogar.
 2. Si querés, dejá tu correo y aceptá que se guarde junto con el resultado.
-3. La web manda tus respuestas a Make, que ejecuta el Actor.
-4. En unos 4 segundos ves los planes de prepaga de tu ciudad, para tu edad y el rango de precios de tu `Tier`.
+3. La web manda tus respuestas a n8n (o a Make), que ejecuta el Actor.
+4. En 5 a 8 segundos ves los planes de prepaga de tu ciudad, para tu edad y el rango de precios de tu `Tier`.
 
 Para probar solo el modelo, sin la web, usá la consola o la API de Apify ([ver sección 3](#3-actor-de-apify)).
 
@@ -283,19 +269,17 @@ Para probar solo el modelo, sin la web, usá la consola o la API de Apify ([ver 
 2. **Tests:** `python -m pytest -q`. `tests/test_modelo_real.py` compara la salida del Actor contra el modelo real.
 3. **Actor local:** poné un input en `storage/key_value_stores/default/INPUT.json` y corré `python -m my_actor`. Los resultados quedan en `storage/datasets/default/`.
 4. **Deploy:** `apify login` y después `apify push`.
-5. **Make y web:** el [escenario es público](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta) y lleva un webhook y Apify. Desde el 11/12/2026 los correos los guarda la web en Supabase, no Make. La web se despliega en Vercel con la URL del webhook en la variable `MAKE_WEBHOOK_URL`; los pasos están en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#readme).
+5. **n8n, Make y web:** el flujo de n8n se importa desde [`n8n/`](n8n/) y el [escenario de Make es público](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta). Los dos tienen un webhook y la llamada a Apify; los correos los guarda la web en Supabase. La web se despliega en Vercel con las URL de los webhooks en `N8N_WEBHOOK_URL` y `MAKE_WEBHOOK_URL`, y los pasos están en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#readme).
 6. **Notebooks y datos:** los notebooks de Google Colab (limpieza, análisis exploratorio, features y entrenamiento) están en [`colab/`](colab/). No entran en la imagen del Actor, que es solo inferencia. Los datos no están en el repositorio: los notebooks los leen desde `/content` de Colab (la EPH se descarga del [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos)). Para cambiar el modelo:
    1. corré el notebook del modelo, que guarda `modelo_entrenado.pkl`, y copialo sobre `modelos/modelo.pkl`;
    2. ajustá `my_actor/esquema.py` hasta que `cargar_modelo()` no informe features faltantes o sobrantes ni valores desconocidos;
    3. si cambió el notebook de features, rehacé `tests/datos/muestra_eph_modelo.csv` y corré los tests.
 
----
-
 ## Anexos
 
 ### Las 7 preguntas del formulario
 
-Todas son **obligatorias**. Las preguntas se reconocen por su texto o por la clave interna, sin importar mayúsculas, acentos ni signos. Las columnas que no son de estas 7 preguntas (marca temporal, nombre, mail) se ignoran y no se guardan. Los códigos EPH de cada variable están en el [diseño de registros de la EPH del INDEC](https://github.com/TinchoARS/VeritasSalud/blob/main/documentacion/manual_eph_1trim-2026.pdf).
+Todas son obligatorias. Las preguntas se reconocen por su texto o por la clave interna, sin importar mayúsculas, acentos ni signos. Las columnas que no son de estas 7 preguntas (marca temporal, nombre, mail) se ignoran y no se guardan. Los códigos EPH de cada variable están en el [diseño de registros de la EPH del INDEC](https://github.com/TinchoARS/VeritasSalud/blob/main/documentacion/manual_eph_1trim-2026.pdf).
 
 |#|Pregunta (o clave interna)|Respuestas aceptadas|
 |-|-|-|
@@ -382,25 +366,24 @@ Los motivos de error posibles son estos:
 
 ### Limitaciones
 
-* El producto está pensado para un público joven: se entrenó con **personas de 18 a 35 años que trabajan** y solo acepta esas edades.
-* Estima el **ingreso total individual** de la persona (trabajo y otros ingresos), no el del hogar.
-* Los montos en pesos corresponden al **período de la encuesta** y no se ajustan por inflación.
+* El modelo se entrenó con personas de 18 a 35 años que trabajan y solo acepta esas edades.
+* Estima el ingreso total individual de la persona (trabajo y otros ingresos), no el del hogar.
+* Los montos en pesos son del período de la encuesta y no se ajustan por inflación.
 * Es una estimación estadística: en aproximadamente 2 de cada 10 casos la clase no coincide con la real.
 
 ### Privacidad y datos personales
 
-* El Actor **no guarda las respuestas** del formulario. El dataset lleva solo el identificador, la clase, el tramo, la probabilidad, el segmento, la ciudad y la región.
-* Los errores informan el **nombre del campo** y el motivo, nunca el valor que cargó la persona.
+* El Actor no guarda las respuestas del formulario. El dataset lleva solo el identificador, la clase, el tramo, la probabilidad, el segmento, la ciudad y la región.
+* Los errores informan el nombre del campo y el motivo, nunca el valor que cargó la persona.
 * Los logs no muestran respuestas.
 * No uses como `id_respuesta` datos que identifiquen a la persona (mail, DNI, nombre).
 
 ### Operación de la web
 
-La web [Veritas Salud](https://veritas-salud.vercel.app), pensada para jóvenes de 18 a 35 años ya incorporados al mercado laboral, reemplazó a la app de AppSheet para que la persona vea el resultado sin crear una cuenta ni esperar.
+La web [Veritas Salud](https://veritas-salud.vercel.app), pensada para jóvenes de 18 a 35 años ya incorporados al mercado laboral, reemplazó a la app de AppSheet. No pide cuenta: la persona completa el formulario y ve el resultado en la misma página en unos segundos.
 
-* No hay inicio de sesión: la persona completa el formulario y ve el resultado en la misma página, en unos segundos.
-* La web revisa las respuestas antes de llamar a Make. Si algo no sirve, dice qué campo revisar.
-* El correo es opcional y solo se guarda si la persona marca el permiso. Se guarda en una base de datos privada (Supabase) y nunca llega al Actor.
+* La web revisa las respuestas antes de llamar al Actor. Si algo no sirve, dice qué campo revisar.
+* El correo es opcional y solo se guarda, en una base de datos privada de Supabase, si la persona marca el permiso. Nunca llega al Actor.
 * El resultado cruza el `Tier` con la ciudad y la edad: muestra los planes de prepaga del catálogo de la Superintendencia de Servicios de Salud para ese perfil, con precios de referencia.
 
 ### Preguntas frecuentes
@@ -425,7 +408,7 @@ Solo falla si el input no tiene la forma esperada:
 El mensaje de estado de la ejecución dice cuál es el problema.
 
 **¿Puedo usarlo para personas mayores de 35 o que no trabajan?**
-No. El producto está pensado para jóvenes y el modelo se entrenó solo con personas de 18 a 35 años con empleo: una edad fuera de ese rango sale como `invalido`. Para quien no trabaja la estimación no tiene sentido, porque las preguntas son sobre su trabajo.
+No. El modelo se entrenó solo con personas de 18 a 35 años con empleo, y una edad fuera de ese rango sale como `invalido`. Para quien no trabaja la estimación no sirve, porque las preguntas son sobre su trabajo.
 
 **¿Dónde reporto un problema?**
 En la pestaña **Issues** de este Actor en Apify o en los issues del repositorio de GitHub.
