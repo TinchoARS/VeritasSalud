@@ -28,8 +28,10 @@ Para cada respuesta devuelve la clase con su tramo en pesos, la **probabilidad**
 Web Veritas Salud (Vercel) ──▶ POST /api/consulta: valida las respuestas
 ──▶ Make: webhook ──▶ Apify ObraSocialApp, ejecución sincrónica (validación + preprocesamiento + inferencia)
 ──▶ Make: lee el dataset y responde a la web (unos 4 s) ──▶ Web: planes según Tier, ciudad y edad
-                    └─▶ si la persona dejó su correo y dio permiso: fila en una planilla privada de Google Sheets
+                    └─▶ si la persona dejó su correo y dio permiso: la web guarda la consulta en Supabase
 ```
+
+Desde diciembre de 2026 la web prueba primero con **n8n** en un servidor propio, que hace lo mismo que Make (webhook → Actor → respuesta) con el mismo contrato; si el servidor está apagado, usa Make. El Actor recibe exactamente lo mismo en los dos casos.
 
 ![Escenario de Make: Consulta desde la web → Ejecutar ObraSocialApp → Leer predicción → Responder a la web → Guardar consulta con correo; si Apify falla, Responder error de Apify](docs/make-workflow.png)
 
@@ -40,7 +42,7 @@ Web Veritas Salud (Vercel) ──▶ POST /api/consulta: valida las respuestas
 |Preprocesamiento|Apify|Valida la forma del input, reconoce cada pregunta y convierte cada respuesta al código que vio el modelo. Junta todos los errores de cada formulario.|
 |Inferencia|Apify|Ejecuta `modelos/modelo.pkl` solo con los formularios válidos. Un formulario inválido no frena al resto.|
 |Respuesta|Make → Web|Lee el ítem del dataset y responde al webhook con el estado, la clase, la ciudad y los campos con error. La web cruza la clase con el catálogo de planes y los muestra en la misma página.|
-|Registro opcional|Make → Sheets|Si la persona dejó su correo, aceptó guardarlo y el resultado es `ok`, agrega una fila con fecha, identificador, correo, Tier, ciudad, edad y cobertura en una planilla privada.|
+|Registro opcional|Web → Supabase|Si la persona dejó su correo, aceptó guardarlo y el resultado es `ok`, la web guarda la consulta en una base de datos privada de Supabase: el resultado del modelo (Tier, clase y probabilidad), la ciudad y su región, la edad, la cobertura, la versión del modelo y, aparte, el correo con la fecha del permiso. Ni Make ni el Actor ven el correo guardado. Detalle en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#dónde-se-guardan-las-consultas).|
 |Errores|Make → Web|Si Apify falla, Make responde con error y la web ofrece volver a intentar. Si el Actor marca el formulario como inválido, la web dice qué campos revisar.|
 
 Cada consulta de la web es **una ejecución con un solo formulario**, porque la persona espera el resultado en la página. El Actor también acepta hasta 1000 formularios por ejecución para procesar en lote, que es lo más barato cuando no hace falta la respuesta al instante (ver [costo](#7-costo-computacional-de-una-corrida-de-inferencia)).
@@ -114,7 +116,6 @@ Así está armado el escenario que usa la web:
 2. **Apify → Run an Actor** con `tinchoars/obrasocialapp`, ejecución sincrónica e input `{{1.entrada}}`: `formularios` con un elemento que trae `id_respuesta` y `respuestas`.
 3. **Apify → Get Dataset Items** con el `defaultDatasetId` de la ejecución.
 4. **Webhooks → Webhook response** devuelve el resultado a la web en JSON. Con `ok` va la `clase_ingreso`; con `invalido`, los campos de `errores`.
-5. **Google Sheets → Add a row** solo si hay correo y el estado es `ok`.
 
 ### Desde la consola o por API
 
@@ -275,7 +276,7 @@ Para probar solo el modelo, sin la web, usá la consola o la API de Apify ([ver 
 2. **Tests:** `python -m pytest -q`. `tests/test_modelo_real.py` compara la salida del Actor contra el modelo real.
 3. **Actor local:** poné un input en `storage/key_value_stores/default/INPUT.json` y corré `python -m my_actor`. Los resultados quedan en `storage/datasets/default/`.
 4. **Deploy:** `apify login` y después `apify push`.
-5. **Make y web:** el [escenario es público](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta) y lleva un webhook, Apify y Google Sheets (este último solo para guardar los correos). La web se despliega en Vercel con la URL del webhook en la variable `MAKE_WEBHOOK_URL`; los pasos están en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#readme).
+5. **Make y web:** el [escenario es público](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta) y lleva un webhook y Apify. Desde el 11/12/2026 los correos los guarda la web en Supabase, no Make (la captura de arriba todavía muestra el paso de Google Sheets que se sacó). La web se despliega en Vercel con la URL del webhook en la variable `MAKE_WEBHOOK_URL`; los pasos están en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#readme).
 6. **Notebooks y datos:** los notebooks de Google Colab (limpieza, análisis exploratorio, features y entrenamiento) están en [`colab/`](colab/). No entran en la imagen del Actor, que es solo inferencia. Los datos no están en el repositorio: los notebooks los leen desde `/content` de Colab (la EPH se descarga del [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos)). Para cambiar el modelo:
    1. corré el notebook del modelo, que guarda `modelo_entrenado.pkl`, y copialo sobre `modelos/modelo.pkl`;
    2. ajustá `my_actor/esquema.py` hasta que `cargar_modelo()` no informe features faltantes o sobrantes ni valores desconocidos;
@@ -392,7 +393,7 @@ La web [Veritas Salud](https://veritas-salud.vercel.app) reemplazó a la app de 
 
 * No hay inicio de sesión: la persona completa el formulario y ve el resultado en la misma página, en unos segundos.
 * La web revisa las respuestas antes de llamar a Make. Si algo no sirve, dice qué campo revisar.
-* El correo es opcional y solo se guarda si la persona marca el permiso. Va a una planilla privada y nunca llega al Actor.
+* El correo es opcional y solo se guarda si la persona marca el permiso. Se guarda en una base de datos privada (Supabase) y nunca llega al Actor.
 * El resultado cruza el `Tier` con la ciudad y la edad: muestra los planes de prepaga del catálogo de la Superintendencia de Servicios de Salud para ese perfil, con precios de referencia.
 
 ### Preguntas frecuentes
