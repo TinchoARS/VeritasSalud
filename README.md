@@ -68,15 +68,17 @@ VeritasSalud/
 │   ├── main.py              # ciclo de vida del Actor (único módulo que usa el SDK de Apify)
 │   ├── procesamiento.py     # orquesta entrada → preprocesamiento → modelo → salida
 │   ├── entrada.py           # valida la forma del input
-│   ├── esquema.py           # las 7 preguntas, opciones aceptadas, ciudades y constantes
+│   ├── esquema.py           # las 7 preguntas, opciones aceptadas y constantes
+│   ├── catalogo.py          # lee el catálogo de ciudades que acompaña al modelo
 │   ├── normalizacion.py     # conversores de texto, números y opciones
 │   ├── preprocesamiento.py  # respuestas → valores validados → fila de features
 │   ├── modelo.py            # carga segura del pickle y predicción
 │   ├── salidas.py           # arma cada resultado y el resumen, sin datos personales
 │   └── errores.py           # excepciones propias
 ├── modelos/
-│   └── modelo.pkl           # modelo entrenado (el Actor solo hace inferencia)
-├── tests/                   # 162 tests con pytest (los que usan modelo, usan el real)
+│   ├── modelo.pkl           # modelo entrenado (el Actor solo hace inferencia)
+│   └── aglomerados.json     # catálogo de las 32 ciudades que conoce el modelo
+├── tests/                   # 169 tests con pytest (los que usan modelo, usan el real)
 ├── n8n/
 │   ├── veritas-salud-web.json  # flujo de n8n exportado, sin credenciales
 │   └── README.md               # qué hace cada nodo y cómo importarlo
@@ -272,7 +274,7 @@ Para probar solo el modelo, sin la web, usá la consola o la API de Apify ([ver 
 5. **n8n, Make y web:** el flujo de n8n se importa desde [`n8n/`](n8n/) y el [escenario de Make es público](https://us2.make.com/public/shared-scenario/Xqm7wlHxjJ9/veritas-salud-web-apify-respuesta). Los dos tienen un webhook y la llamada a Apify; los correos los guarda la web en Supabase. La web se despliega en Vercel con las URL de los webhooks en `N8N_WEBHOOK_URL` y `MAKE_WEBHOOK_URL`, y los pasos están en el [README de la web](https://github.com/TinchoARS/VeritasSalud-Web#readme).
 6. **Notebooks y datos:** los notebooks de Google Colab (limpieza, análisis exploratorio, features y entrenamiento) están en [`colab/`](colab/). No entran en la imagen del Actor, que es solo inferencia. Los datos no están en el repositorio: los notebooks los leen desde `/content` de Colab (la EPH se descarga del [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos)). Para cambiar el modelo:
    1. corré el notebook del modelo, que guarda `modelo_entrenado.pkl`, y copialo sobre `modelos/modelo.pkl`;
-   2. ajustá `my_actor/esquema.py` hasta que `cargar_modelo()` no informe features faltantes o sobrantes ni valores desconocidos;
+   2. ajustá `my_actor/esquema.py` hasta que `cargar_modelo()` no informe features faltantes o sobrantes ni valores desconocidos; si el modelo cambia los nombres de las ciudades, se actualiza `nombre_del_entrenamiento` en `modelos/aglomerados.json`;
    3. si cambió el notebook de features, rehacé `tests/datos/muestra_eph_modelo.csv` y corré los tests.
 
 ## Anexos
@@ -368,8 +370,6 @@ Los motivos de error posibles son estos:
 
 * El modelo se entrenó con personas de 18 a 35 años que trabajan y solo acepta esas edades.
 * Estima el ingreso total individual de la persona (trabajo y otros ingresos), no el del hogar.
-* Los montos en pesos son del período de la encuesta y no se ajustan por inflación.
-* Es una estimación estadística: en aproximadamente 2 de cada 10 casos la clase no coincide con la real.
 
 ### Privacidad y datos personales
 
@@ -415,7 +415,7 @@ En la pestaña **Issues** de este Actor en Apify o en los issues del repositorio
 
 ### Ciudades aceptadas
 
-Se acepta el nombre, cualquiera de los otros nombres de la tabla, el código EPH o la columna del catálogo de planes (por ejemplo `agl_04_gran_rosario`).
+Se acepta el nombre, cualquiera de los otros nombres de la tabla, el código EPH o la columna del catálogo de planes (por ejemplo `agl_04_gran_rosario`). La lista vive en `modelos/aglomerados.json`, junto al modelo: son las categorías de ciudad que aprendió el encoder del pickle, con el nombre que usó el entrenamiento, la región y los otros nombres aceptados. Al cargar el modelo, el Actor verifica que el encoder conozca las 32.
 
 |Código|Ciudad|Región|También se acepta|
 |-|-|-|-|

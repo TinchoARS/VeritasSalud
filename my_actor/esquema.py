@@ -2,6 +2,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 
+from my_actor.catalogo import leer_aglomerados
+
 
 class TipoCampo(Enum):
     NUMERO = 'numero'
@@ -90,144 +92,14 @@ CODIGOS_SEXO = {
 HORAS_MINIMAS = 1
 HORAS_POR_SEMANA = 168
 
-
-@dataclass(frozen=True)
-class Aglomerado:
-    codigo: int
-    nombre: str
-    region: str
-    nivel_region: int
-    columna_de_planes: str
-    alias: tuple[str, ...] = ()
-
-    @property
-    def etiquetas(self) -> tuple[str, ...]:
-        return (self.nombre, self.columna_de_planes, *self.alias)
-
-
-AGLOMERADOS: tuple[Aglomerado, ...] = (
-    Aglomerado(2, 'Gran La Plata', 'Pampeana', 2, 'agl_02_gran_la_plata', ('La Plata',)),
-    Aglomerado(3, 'Bahía Blanca - Cerri', 'Pampeana', 5, 'agl_03_bahia_blanca_cerri', ('Bahía Blanca', 'Cerri')),
-    Aglomerado(4, 'Gran Rosario', 'Pampeana', 5, 'agl_04_gran_rosario', ('Rosario',)),
-    Aglomerado(5, 'Gran Santa Fe', 'Pampeana', 5, 'agl_05_gran_santa_fe', ('Santa Fe', 'Ciudad de Santa Fe')),
-    Aglomerado(6, 'Gran Paraná', 'Pampeana', 4, 'agl_06_gran_parana', ('Paraná',)),
-    Aglomerado(7, 'Posadas', 'NEA', 1, 'agl_07_posadas'),
-    Aglomerado(8, 'Gran Resistencia', 'NEA', 2, 'agl_08_gran_resistencia', ('Resistencia',)),
-    Aglomerado(
-        9,
-        'Comodoro Rivadavia - Rada Tilly',
-        'Patagonia',
-        4,
-        'agl_09_comodoro_rivadavia',
-        ('Comodoro Rivadavia', 'Comodoro', 'Rada Tilly'),
-    ),
-    Aglomerado(10, 'Gran Mendoza', 'Cuyo', 1, 'agl_10_gran_mendoza', ('Mendoza',)),
-    Aglomerado(12, 'Corrientes', 'NEA', 2, 'agl_12_corrientes'),
-    Aglomerado(13, 'Gran Córdoba', 'Pampeana', 5, 'agl_13_gran_cordoba', ('Córdoba', 'Ciudad de Córdoba')),
-    Aglomerado(14, 'Concordia', 'Pampeana', 1, 'agl_14_concordia'),
-    Aglomerado(15, 'Formosa', 'NEA', 1, 'agl_15_formosa'),
-    Aglomerado(17, 'Neuquén - Plottier', 'Patagonia', 5, 'agl_17_neuquen_plottier', ('Neuquén', 'Plottier')),
-    Aglomerado(
-        18,
-        'Santiago del Estero - La Banda',
-        'NOA',
-        2,
-        'agl_18_santiago_del_estero',
-        ('Santiago del Estero', 'La Banda'),
-    ),
-    Aglomerado(19, 'Jujuy - Palpalá', 'NOA', 2, 'agl_19_jujuy_palpala', ('Jujuy', 'San Salvador de Jujuy', 'Palpalá')),
-    Aglomerado(20, 'Río Gallegos', 'Patagonia', 5, 'agl_20_rio_gallegos'),
-    Aglomerado(
-        22, 'Gran Catamarca', 'NOA', 1, 'agl_22_gran_catamarca', ('Catamarca', 'San Fernando del Valle de Catamarca')
-    ),
-    Aglomerado(23, 'Gran Salta', 'NOA', 1, 'agl_23_gran_salta', ('Salta',)),
-    Aglomerado(25, 'La Rioja', 'NOA', 2, 'agl_25_la_rioja'),
-    Aglomerado(26, 'Gran San Luis', 'Cuyo', 3, 'agl_26_gran_san_luis', ('San Luis',)),
-    Aglomerado(27, 'Gran San Juan', 'Cuyo', 1, 'agl_27_gran_san_juan', ('San Juan',)),
-    Aglomerado(
-        29,
-        'Gran Tucumán - Tafí Viejo',
-        'NOA',
-        1,
-        'agl_29_gran_tucuman',
-        ('Tucumán', 'San Miguel de Tucumán', 'Tafí Viejo'),
-    ),
-    Aglomerado(30, 'Santa Rosa - Toay', 'Pampeana', 4, 'agl_30_santa_rosa_toay', ('Santa Rosa', 'Toay')),
-    Aglomerado(31, 'Ushuaia - Río Grande', 'Patagonia', 5, 'agl_31_ushuaia_rio_grande', ('Ushuaia', 'Río Grande')),
-    Aglomerado(
-        32,
-        'Ciudad Autónoma de Buenos Aires',
-        'GBA',
-        5,
-        'agl_32_caba',
-        ('CABA', 'Capital Federal', 'Ciudad de Buenos Aires'),
-    ),
-    Aglomerado(
-        33,
-        'Partidos del GBA',
-        'GBA',
-        3,
-        'agl_33_gba_partidos',
-        ('GBA', 'Gran Buenos Aires', 'Conurbano', 'Conurbano bonaerense'),
-    ),
-    Aglomerado(34, 'Mar del Plata', 'Pampeana', 4, 'agl_34_mar_del_plata', ('Mar del Plata - Batán',)),
-    Aglomerado(36, 'Río Cuarto', 'Pampeana', 5, 'agl_36_rio_cuarto'),
-    Aglomerado(
-        38,
-        'San Nicolás - Villa Constitución',
-        'Pampeana',
-        4,
-        'agl_38_san_nicolas_villa_constitucion',
-        ('San Nicolás', 'Villa Constitución'),
-    ),
-    Aglomerado(91, 'Rawson - Trelew', 'Patagonia', 5, 'agl_91_rawson_trelew', ('Rawson', 'Trelew')),
-    Aglomerado(
-        93,
-        'Viedma - Carmen de Patagones',
-        'Patagonia',
-        4,
-        'agl_93_viedma_carmen_de_patagones',
-        ('Viedma', 'Carmen de Patagones'),
-    ),
-)
+AGLOMERADOS = leer_aglomerados()
 
 AGLOMERADO_POR_CODIGO = {aglomerado.codigo: aglomerado for aglomerado in AGLOMERADOS}
 CODIGOS_AGLOMERADO = {etiqueta: aglomerado.codigo for aglomerado in AGLOMERADOS for etiqueta in aglomerado.etiquetas}
 CLAVE_AGLOMERADO = 'AGLOMERADO'
 
 NOMBRES_DE_AGLOMERADO_DEL_ENTRENAMIENTO = {
-    2: 'Gran La Plata',
-    3: 'Bahía Blanca-Cerri',
-    4: 'Gran Rosario',
-    5: 'Gran Santa Fe',
-    6: 'Gran Paraná',
-    7: 'Posadas',
-    8: 'Gran Resistencia',
-    9: 'Comodoro Rivadavia-Rada Tilly',
-    10: 'Gran Mendoza',
-    12: 'Corrientes',
-    13: 'Gran Córdoba',
-    14: 'Concordia',
-    15: 'Formosa',
-    17: 'Neuquén-Plottier',
-    18: 'Santiago del Estero-La Banda',
-    19: 'Jujuy-Palpalá',
-    20: 'Río Gallegos',
-    22: 'Gran Catamarca',
-    23: 'Gran Salta',
-    25: 'La Rioja',
-    26: 'Gran San Luis',
-    27: 'Gran San Juan',
-    29: 'Gran Tucumán-Tafí Viejo',
-    30: 'Santa Rosa-Toay',
-    31: 'Ushuaia-Río Grande',
-    32: 'CABA',
-    33: 'Partidos del GBA',
-    34: 'Mar del Plata',
-    36: 'Río Cuarto',
-    38: 'San Nicolás-Villa Constitución',
-    91: 'Rawson-Trelew',
-    93: 'Viedma-Carmen de Patagones',
+    aglomerado.codigo: aglomerado.nombre_del_entrenamiento for aglomerado in AGLOMERADOS
 }
 
 SIN_COBERTURA = 1

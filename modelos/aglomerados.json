@@ -1,0 +1,362 @@
+[
+  {
+    "codigo": 2,
+    "nombre": "Gran La Plata",
+    "nombre_del_entrenamiento": "Gran La Plata",
+    "region": "Pampeana",
+    "nivel_region": 2,
+    "columna_de_planes": "agl_02_gran_la_plata",
+    "alias": [
+      "La Plata"
+    ]
+  },
+  {
+    "codigo": 3,
+    "nombre": "Bahía Blanca - Cerri",
+    "nombre_del_entrenamiento": "Bahía Blanca-Cerri",
+    "region": "Pampeana",
+    "nivel_region": 5,
+    "columna_de_planes": "agl_03_bahia_blanca_cerri",
+    "alias": [
+      "Bahía Blanca",
+      "Cerri"
+    ]
+  },
+  {
+    "codigo": 4,
+    "nombre": "Gran Rosario",
+    "nombre_del_entrenamiento": "Gran Rosario",
+    "region": "Pampeana",
+    "nivel_region": 5,
+    "columna_de_planes": "agl_04_gran_rosario",
+    "alias": [
+      "Rosario"
+    ]
+  },
+  {
+    "codigo": 5,
+    "nombre": "Gran Santa Fe",
+    "nombre_del_entrenamiento": "Gran Santa Fe",
+    "region": "Pampeana",
+    "nivel_region": 5,
+    "columna_de_planes": "agl_05_gran_santa_fe",
+    "alias": [
+      "Santa Fe",
+      "Ciudad de Santa Fe"
+    ]
+  },
+  {
+    "codigo": 6,
+    "nombre": "Gran Paraná",
+    "nombre_del_entrenamiento": "Gran Paraná",
+    "region": "Pampeana",
+    "nivel_region": 4,
+    "columna_de_planes": "agl_06_gran_parana",
+    "alias": [
+      "Paraná"
+    ]
+  },
+  {
+    "codigo": 7,
+    "nombre": "Posadas",
+    "nombre_del_entrenamiento": "Posadas",
+    "region": "NEA",
+    "nivel_region": 1,
+    "columna_de_planes": "agl_07_posadas",
+    "alias": []
+  },
+  {
+    "codigo": 8,
+    "nombre": "Gran Resistencia",
+    "nombre_del_entrenamiento": "Gran Resistencia",
+    "region": "NEA",
+    "nivel_region": 2,
+    "columna_de_planes": "agl_08_gran_resistencia",
+    "alias": [
+      "Resistencia"
+    ]
+  },
+  {
+    "codigo": 9,
+    "nombre": "Comodoro Rivadavia - Rada Tilly",
+    "nombre_del_entrenamiento": "Comodoro Rivadavia-Rada Tilly",
+    "region": "Patagonia",
+    "nivel_region": 4,
+    "columna_de_planes": "agl_09_comodoro_rivadavia",
+    "alias": [
+      "Comodoro Rivadavia",
+      "Comodoro",
+      "Rada Tilly"
+    ]
+  },
+  {
+    "codigo": 10,
+    "nombre": "Gran Mendoza",
+    "nombre_del_entrenamiento": "Gran Mendoza",
+    "region": "Cuyo",
+    "nivel_region": 1,
+    "columna_de_planes": "agl_10_gran_mendoza",
+    "alias": [
+      "Mendoza"
+    ]
+  },
+  {
+    "codigo": 12,
+    "nombre": "Corrientes",
+    "nombre_del_entrenamiento": "Corrientes",
+    "region": "NEA",
+    "nivel_region": 2,
+    "columna_de_planes": "agl_12_corrientes",
+    "alias": []
+  },
+  {
+    "codigo": 13,
+    "nombre": "Gran Córdoba",
+    "nombre_del_entrenamiento": "Gran Córdoba",
+    "region": "Pampeana",
+    "nivel_region": 5,
+    "columna_de_planes": "agl_13_gran_cordoba",
+    "alias": [
+      "Córdoba",
+      "Ciudad de Córdoba"
+    ]
+  },
+  {
+    "codigo": 14,
+    "nombre": "Concordia",
+    "nombre_del_entrenamiento": "Concordia",
+    "region": "Pampeana",
+    "nivel_region": 1,
+    "columna_de_planes": "agl_14_concordia",
+    "alias": []
+  },
+  {
+    "codigo": 15,
+    "nombre": "Formosa",
+    "nombre_del_entrenamiento": "Formosa",
+    "region": "NEA",
+    "nivel_region": 1,
+    "columna_de_planes": "agl_15_formosa",
+    "alias": []
+  },
+  {
+    "codigo": 17,
+    "nombre": "Neuquén - Plottier",
+    "nombre_del_entrenamiento": "Neuquén-Plottier",
+    "region": "Patagonia",
+    "nivel_region": 5,
+    "columna_de_planes": "agl_17_neuquen_plottier",
+    "alias": [
+      "Neuquén",
+      "Plottier"
+    ]
+  },
+  {
+    "codigo": 18,
+    "nombre": "Santiago del Estero - La Banda",
+    "nombre_del_entrenamiento": "Santiago del Estero-La Banda",
+    "region": "NOA",
+    "nivel_region": 2,
+    "columna_de_planes": "agl_18_santiago_del_estero",
+    "alias": [
+      "Santiago del Estero",
+      "La Banda"
+    ]
+  },
+  {
+    "codigo": 19,
+    "nombre": "Jujuy - Palpalá",
+    "nombre_del_entrenamiento": "Jujuy-Palpalá",
+    "region": "NOA",
+    "nivel_region": 2,
+    "columna_de_planes": "agl_19_jujuy_palpala",
+    "alias": [
+      "Jujuy",
+      "San Salvador de Jujuy",
+      "Palpalá"
+    ]
+  },
+  {
+    "codigo": 20,
+    "nombre": "Río Gallegos",
+    "nombre_del_entrenamiento": "Río Gallegos",
+    "region": "Patagonia",
+    "nivel_region": 5,
+    "columna_de_planes": "agl_20_rio_gallegos",
+    "alias": []
+  },
+  {
+    "codigo": 22,
+    "nombre": "Gran Catamarca",
+    "nombre_del_entrenamiento": "Gran Catamarca",
+    "region": "NOA",
+    "nivel_region": 1,
+    "columna_de_planes": "agl_22_gran_catamarca",
+    "alias": [
+      "Catamarca",
+      "San Fernando del Valle de Catamarca"
+    ]
+  },
+  {
+    "codigo": 23,
+    "nombre": "Gran Salta",
+    "nombre_del_entrenamiento": "Gran Salta",
+    "region": "NOA",
+    "nivel_region": 1,
+    "columna_de_planes": "agl_23_gran_salta",
+    "alias": [
+      "Salta"
+    ]
+  },
+  {
+    "codigo": 25,
+    "nombre": "La Rioja",
+    "nombre_del_entrenamiento": "La Rioja",
+    "region": "NOA",
+    "nivel_region": 2,
+    "columna_de_planes": "agl_25_la_rioja",
+    "alias": []
+  },
+  {
+    "codigo": 26,
+    "nombre": "Gran San Luis",
+    "nombre_del_entrenamiento": "Gran San Luis",
+    "region": "Cuyo",
+    "nivel_region": 3,
+    "columna_de_planes": "agl_26_gran_san_luis",
+    "alias": [
+      "San Luis"
+    ]
+  },
+  {
+    "codigo": 27,
+    "nombre": "Gran San Juan",
+    "nombre_del_entrenamiento": "Gran San Juan",
+    "region": "Cuyo",
+    "nivel_region": 1,
+    "columna_de_planes": "agl_27_gran_san_juan",
+    "alias": [
+      "San Juan"
+    ]
+  },
+  {
+    "codigo": 29,
+    "nombre": "Gran Tucumán - Tafí Viejo",
+    "nombre_del_entrenamiento": "Gran Tucumán-Tafí Viejo",
+    "region": "NOA",
+    "nivel_region": 1,
+    "columna_de_planes": "agl_29_gran_tucuman",
+    "alias": [
+      "Tucumán",
+      "San Miguel de Tucumán",
+      "Tafí Viejo"
+    ]
+  },
+  {
+    "codigo": 30,
+    "nombre": "Santa Rosa - Toay",
+    "nombre_del_entrenamiento": "Santa Rosa-Toay",
+    "region": "Pampeana",
+    "nivel_region": 4,
+    "columna_de_planes": "agl_30_santa_rosa_toay",
+    "alias": [
+      "Santa Rosa",
+      "Toay"
+    ]
+  },
+  {
+    "codigo": 31,
+    "nombre": "Ushuaia - Río Grande",
+    "nombre_del_entrenamiento": "Ushuaia-Río Grande",
+    "region": "Patagonia",
+    "nivel_region": 5,
+    "columna_de_planes": "agl_31_ushuaia_rio_grande",
+    "alias": [
+      "Ushuaia",
+      "Río Grande"
+    ]
+  },
+  {
+    "codigo": 32,
+    "nombre": "Ciudad Autónoma de Buenos Aires",
+    "nombre_del_entrenamiento": "CABA",
+    "region": "GBA",
+    "nivel_region": 5,
+    "columna_de_planes": "agl_32_caba",
+    "alias": [
+      "CABA",
+      "Capital Federal",
+      "Ciudad de Buenos Aires"
+    ]
+  },
+  {
+    "codigo": 33,
+    "nombre": "Partidos del GBA",
+    "nombre_del_entrenamiento": "Partidos del GBA",
+    "region": "GBA",
+    "nivel_region": 3,
+    "columna_de_planes": "agl_33_gba_partidos",
+    "alias": [
+      "GBA",
+      "Gran Buenos Aires",
+      "Conurbano",
+      "Conurbano bonaerense"
+    ]
+  },
+  {
+    "codigo": 34,
+    "nombre": "Mar del Plata",
+    "nombre_del_entrenamiento": "Mar del Plata",
+    "region": "Pampeana",
+    "nivel_region": 4,
+    "columna_de_planes": "agl_34_mar_del_plata",
+    "alias": [
+      "Mar del Plata - Batán"
+    ]
+  },
+  {
+    "codigo": 36,
+    "nombre": "Río Cuarto",
+    "nombre_del_entrenamiento": "Río Cuarto",
+    "region": "Pampeana",
+    "nivel_region": 5,
+    "columna_de_planes": "agl_36_rio_cuarto",
+    "alias": []
+  },
+  {
+    "codigo": 38,
+    "nombre": "San Nicolás - Villa Constitución",
+    "nombre_del_entrenamiento": "San Nicolás-Villa Constitución",
+    "region": "Pampeana",
+    "nivel_region": 4,
+    "columna_de_planes": "agl_38_san_nicolas_villa_constitucion",
+    "alias": [
+      "San Nicolás",
+      "Villa Constitución"
+    ]
+  },
+  {
+    "codigo": 91,
+    "nombre": "Rawson - Trelew",
+    "nombre_del_entrenamiento": "Rawson-Trelew",
+    "region": "Patagonia",
+    "nivel_region": 5,
+    "columna_de_planes": "agl_91_rawson_trelew",
+    "alias": [
+      "Rawson",
+      "Trelew"
+    ]
+  },
+  {
+    "codigo": 93,
+    "nombre": "Viedma - Carmen de Patagones",
+    "nombre_del_entrenamiento": "Viedma-Carmen de Patagones",
+    "region": "Patagonia",
+    "nivel_region": 4,
+    "columna_de_planes": "agl_93_viedma_carmen_de_patagones",
+    "alias": [
+      "Viedma",
+      "Carmen de Patagones"
+    ]
+  }
+]

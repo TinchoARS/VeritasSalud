@@ -104,7 +104,10 @@ def buscar_categorias(objeto: Any, columnas: tuple[str, ...] = ()) -> dict[str, 
         return {columna: frozenset(categorias) for columna, categorias in zip(columnas, objeto.categories_)}
     else:
         return {}
-    return {columna: categorias for parte in partes for columna, categorias in parte.items()}
+    combinadas: dict[str, frozenset[object]] = {}
+    for parte in partes:
+        combinadas.update(parte)
+    return combinadas
 
 
 def validar_categorias(categorias: Mapping[str, frozenset[object]], esquema: Esquema) -> None:
